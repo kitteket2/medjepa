@@ -2,11 +2,11 @@
 
 > **100% local, privacy-preserving medical imaging pipeline combining a fine-tuned I-JEPA restorer with MedGemma 2 E4B to denoise degraded MRI, X-ray, and CT scans and generate structured clinical vision insights on a single 8 GB consumer GPU.**
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.0.0-8b5cf6.svg)](https://github.com/kitteket2/medjepa/releases/tag/v1.0.0)
-[![Hardware](https://img.shields.io/badge/Tested_GPU-RTX_3070_8GB-76b900.svg)](#measured-benchmarks-rtx-3070-laptop-8-gb-vram)
-[![Stage 1](https://img.shields.io/badge/Stage_1-I--JEPA_ViT--H%2F14_%2B_LoRA-06b6d4.svg)](#architecture)
-[![Stage 2](https://img.shields.io/badge/Stage_2-MedGemma_2_E4B_Q4__K__M-10b981.svg)](#architecture)
+[![License](https://img.shields.io/badge/License-Apache_2.0-111111?style=flat-square&labelColor=262626)](LICENSE)
+[![Release](https://img.shields.io/badge/Release-v1.0.0-111111?style=flat-square&labelColor=262626)](https://github.com/kitteket2/medjepa/releases/tag/v1.0.0)
+[![Hardware](https://img.shields.io/badge/GPU-RTX_3070_8GB-111111?style=flat-square&labelColor=262626)](#measured-benchmarks-rtx-3070-laptop-8-gb-vram)
+[![Stage 1](https://img.shields.io/badge/Stage_1-I--JEPA_ViT--H%2F14_%2B_LoRA-111111?style=flat-square&labelColor=262626)](#architecture)
+[![Stage 2](https://img.shields.io/badge/Stage_2-MedGemma_2_E4B_Q4__K__M-111111?style=flat-square&labelColor=262626)](#architecture)
 
 > **Medical Disclaimer:** MedJEPA is an open-source research and educational prototype. It is **NOT** a certified medical device and must not be used for clinical diagnosis or patient management.
 
@@ -21,6 +21,8 @@ Clinical scans acquired in low-dose, portable, or resource-constrained settings 
 1. **Stage 1 — Semantic Medical Restoration (`ml/enhancer.py`):** Fine-tuned `facebook/ijepa_vith14_1k` (`bfloat16` + LoRA `r=8, alpha=16` on ViT blocks `28..31`, merged at inference via `merge_and_unload()`) + multi-scale `ResidualUNetDecoder` (`restored = clamp(noisy + residual)`), trained with `L1 + 0.5 * (1 - SSIM) + 0.1 * JEPA latent consistency loss` (strict FP32 Wang et al. 2004 SSIM) on a **238,597-scan unified multi-source dataset** to suppress Rician (Brain MRI), Poisson-Gaussian (Chest X-Ray), and low-dose Poisson-Gaussian + motion blur (multi-plane CT) noise while preserving anatomical edges.
 2. **Strict Sequential VRAM Handover (`backend/orchestrator.py`):** Serialized via `asyncio.Lock` with shielded worker threads. After Stage 1, the I-JEPA model reference is dropped and freed (`gc.collect()` + `torch.cuda.synchronize()` + `torch.cuda.empty_cache()` + `torch.cuda.ipc_collect()`) so Stage 1 and Stage 2 **never** share GPU memory simultaneously.
 3. **Stage 2 — Local Clinical Vision Analysis (`backend/llama_client.py`):** Launches `llama-server` (`llama.cpp` CUDA) on demand with **MedGemma 2 E4B** (`Q4_K_M` + `mmproj`, `--reasoning off`), produces a structured clinical report, and optionally compares **Before (noisy)** vs **After (I-JEPA restored)** analyses before stopping the server to release VRAM.
+
+![MedJEPA Architecture & Verified Benchmarks](docs/assets/architecture_infographic.svg)
 
 ```mermaid
 flowchart LR
@@ -154,14 +156,18 @@ You should see:
 
 ## How to Use the App
 
+MedJEPA ships with a **strict monochrome clinical PACS workstation** (inspired by OHIF / Horos / Sectra reading-room viewers) so the screen stays focused on the scan and structured radiology report, while GPU/VRAM/timing telemetry is logged cleanly to the backend terminal (`uvicorn` stdout).
+
+![MedJEPA Monochrome Clinical Workstation](docs/assets/ui_workstation.png)
+
 1. Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
-2. Choose one of the **6 bundled presets** across **Brain MRI**, **Chest X-Ray**, and **Abdominal CT** (or drag-and-drop your own PNG/JPEG/BMP/WEBP/TIFF scan up to 15 MB).
-3. Adjust the **Degradation Intensity** slider (`0.00` to `1.00`, defaulting to the selected preset's level such as `0.40` for `mri_sample_1`; API default `0.35`) to test real-time denoising + PSNR/SSIM calculation, or toggle **Synthetic Noise Injection** OFF (or set to `0.00`) to restore an already noisy uploaded scan without adding synthetic noise.
-4. Keep **Compare Noisy vs Enhanced Report** enabled to see how MedGemma 2's report changes before and after I-JEPA restoration.
-5. Click **Run Pipeline** (~11–20 seconds total on RTX 3070 after first-run backbone cache):
-   - Drag the interactive **Before / After** slider to inspect fine anatomical details.
-   - Review **PSNR / SSIM** gains, per-stage latencies, and **5-point VRAM telemetry** proving clean GPU handover.
-   - Compare the structured **MedGemma 2** clinical reports side by side.
+2. In the left study rail, choose one of the **6 bundled presets** across **MRI**, **X-Ray**, and **CT** (or drop your own PNG/JPEG/BMP/WEBP/TIFF scan up to 15 MiB).
+3. Adjust **Synthetic noise** (`0.00` to `1.00`, defaulting to the selected preset's level such as `0.40` for `mri_sample_1`; API default `0.35`) to evaluate restoration with ground-truth PSNR/SSIM, or toggle **Synthetic noise** OFF to restore a naturally noisy uploaded scan directly.
+4. Keep **Compare before / after** enabled to contrast MedGemma 2's report on the original vs I-JEPA restored scan.
+5. Click **Analyze Scan** (~11–20 seconds total on RTX 3070 after first-run backbone cache):
+   - Drag the center monochrome **Split** comparator (or switch to **Reference** / **3-Up** / **Nearest**) to inspect fine anatomical details.
+   - Read the structured **Radiology Report** on the right (**Restored** / **Original** / **Side-by-Side** tabs).
+   - Inspect full per-stage timings and 5-stage 8 GB VRAM handover telemetry directly in the backend terminal log.
 
 ---
 
@@ -285,6 +291,12 @@ Evaluated zero-shot via `scripts/benchmark_rocov2.py` on **18 real PubMed Centra
    - *Noisy MedGemma (`Quality-Limited = True`, `TermRec = 0.182`):* *"cross-sectional view of the lower leg... overall image quality is poor due to significant noise and low contrast."*
    - *Enhanced MedGemma (`Quality-Limited = False`, `TermRec = 0.364`):* *"coronal view of the lower extremities, focusing on the ankle and foot region. The structures appear relatively clear... adequate for basic anatomical identification, with minimal visible noise."*
 </details>
+
+### 4. Real-World Raw-Input Checks (`apply_synthetic_noise=false`, `noise_level=0.0`)
+
+Verified directly on the RTX 3070 with zero synthetic noise injected:
+- **Clean-Scan Identity Preservation:** Passing clean Brain MRI, Chest X-Ray, and Abdominal CT test scans yields **PSNR 48.43–49.75 dB** and **SSIM 0.9985–0.9991** (`mean |Δ| = 0.0011–0.0016`), confirming I-JEPA does not blur clean scans or hallucinate artifacts.
+- **Naturally Noisy Clinical ROCOv2 Scans (Zero Synthetic Noise):** Running the noisiest raw PubMed Central scans from `ROCOv2` (`test` split) directly through the pipeline reduces blind Immerkaer noise estimates by **65.3%** on Brain MRI (`ROCOv2_2023_test_000685`, `σ: 0.0234 → 0.0081`) and **49.7%** on Chest CT with lobar pneumonia (`ROCOv2_2023_test_000370`, `σ: 0.0326 → 0.0164`), shifting MedGemma 2's image quality assessment from *"high levels of noise, low contrast, poor edge sharpness"* to *"relatively clean with minimal visible noise"* while keeping anatomical edges crisp.
 
 ---
 
@@ -449,6 +461,10 @@ medjepa/
 ├── requirements.txt
 ├── demo_samples/               # 6 Brain MRI, Chest X-Ray & CT 224x224 presets + manifest.json
 ├── docs/
+│   ├── assets/
+│   │   ├── architecture_infographic.svg  # Monochrome architecture & benchmark infographic
+│   │   ├── ui_workstation.png            # Monochrome 3-column PACS workstation screenshot
+│   │   └── ui_side_by_side.png           # Side-by-side MedGemma 2 comparison screenshot
 │   ├── DEMO_SCRIPT.md          # 2-minute demo video walkthrough script
 │   └── DEVPOST.md              # GenHacks Devpost submission text
 ├── ml/
@@ -485,6 +501,8 @@ medjepa/
 
 ## License & Medical Disclaimer
 
-This project, source code, and the fine-tuned I-JEPA restoration checkpoint (`ml/checkpoints/ijepa_med_restorer.pt`) are released under the **Apache License 2.0** — see [LICENSE](LICENSE). Base `facebook/ijepa_vith14_1k` and MedGemma (`medgemma-2-E4B-it` / `medgemma-1.5-4b-it`) weights remain subject to their respective upstream model licenses and Google's Health AI Developer Foundations (HAI-DEF) terms of use.
+This project, source code, and the fine-tuned I-JEPA adapter/decoder checkpoint (`ml/checkpoints/ijepa_med_restorer.pt`) are released under the **Apache License 2.0** — see [LICENSE](LICENSE). Upstream base weights are **not redistributed** in this repository and remain subject to their respective original licenses:
+- **`facebook/ijepa_vith14_1k` (Meta AI):** downloaded directly by the user from Hugging Face under **CC-BY-NC-4.0** (non-commercial research and educational use).
+- **`MedGemma 2 E4B` / `MedGemma 1.5` (Google):** downloaded locally by the user via `scripts/download_medgemma.sh` under **Google's Health AI Developer Foundations (HAI-DEF) Terms of Use**.
 
 > **Medical Disclaimer:** MedJEPA is an open-source research and educational prototype. It is **not** a certified medical device and must not be used for clinical diagnosis or patient management.

@@ -1,0 +1,186 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="1200" height="640" role="img" aria-label="MedJEPA Architecture and Verified Benchmarks">
+  <defs>
+    <style>
+      .bg { fill: #090909; }
+      .panel { fill: #111111; stroke: #262626; stroke-width: 1; }
+      .subpanel { fill: #161616; stroke: #2c2c2c; stroke-width: 1; }
+      .pill { fill: #161616; stroke: #333333; stroke-width: 1; }
+      .white-pill { fill: #f5f5f5; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 22px; font-weight: 700; fill: #f5f5f5; letter-spacing: -0.02em; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 12px; font-weight: 400; fill: #8a8a8a; }
+      .kicker { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 600; fill: #737373; letter-spacing: 0.12em; }
+      .label { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 600; fill: #f5f5f5; }
+      .muted { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 11px; fill: #8a8a8a; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; fill: #d4d4d4; }
+      .mono-dim { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; fill: #737373; }
+      .big { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 28px; font-weight: 700; fill: #ffffff; letter-spacing: -0.03em; }
+      .dark-txt { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 10px; font-weight: 700; fill: #090909; letter-spacing: 0.06em; }
+      .track { fill: #1f1f1f; }
+      .bar-before { fill: #525252; }
+      .bar-after { fill: #f5f5f5; }
+      .bar-mid { fill: #a3a3a3; }
+      .arrow { stroke: #525252; stroke-width: 1.5; fill: none; }
+      .hairline { stroke: #242424; stroke-width: 1; }
+    </style>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#737373" />
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect class="bg" width="1200" height="640" rx="8" />
+  <rect x="0.5" y="0.5" width="1199" height="639" rx="8" fill="none" stroke="#242424" />
+
+  <!-- Top Header Strip -->
+  <text x="32" y="40" class="title">MedJEPA</text>
+  <text x="136" y="39" class="subtitle">Local Sequential Medical Image Restoration &amp; Clinical Vision Architecture</text>
+  <rect x="944" y="20" width="224" height="24" rx="4" class="pill" />
+  <text x="1056" y="36" text-anchor="middle" class="mono">RTX 3070 8 GB · 100% OFFLINE</text>
+  <line x1="32" y1="58" x2="1168" y2="58" class="hairline" />
+
+  <!-- SECTION 1: SEQUENTIAL PIPELINE -->
+  <text x="32" y="84" class="kicker">01 / SEQUENTIAL 8 GB VRAM PIPELINE</text>
+
+  <!-- Node 1: Input -->
+  <rect x="32" y="98" width="188" height="114" rx="6" class="panel" />
+  <text x="48" y="120" class="kicker">INPUT</text>
+  <text x="48" y="142" class="label">Degraded Scan</text>
+  <text x="48" y="162" class="muted">MRI · X-Ray · CT</text>
+  <text x="48" y="180" class="mono-dim">224×224 RGB</text>
+  <text x="48" y="198" class="mono-dim">Rician / Poisson-Gauss</text>
+
+  <line x1="220" y1="155" x2="250" y2="155" class="arrow" marker-end="url(#arr)" />
+
+  <!-- Node 2: Stage 1 -->
+  <rect x="256" y="98" width="256" height="114" rx="6" class="panel" />
+  <rect x="272" y="110" width="96" height="18" rx="3" class="white-pill" />
+  <text x="320" y="123" text-anchor="middle" class="dark-txt">STAGE 1 · GPU</text>
+  <text x="496" y="123" text-anchor="end" class="mono">~2.1 GiB</text>
+  <text x="272" y="150" class="label">I-JEPA ViT-H/14 + LoRA</text>
+  <text x="272" y="169" class="muted">Blocks 28–31 + ResidualUNetDecoder</text>
+  <text x="272" y="188" class="mono-dim">L1 + (1−SSIM FP32) + JEPA Latent</text>
+  <text x="272" y="202" class="mono-dim">restored = clamp(noisy + delta, 0, 1)</text>
+
+  <line x1="512" y1="155" x2="542" y2="155" class="arrow" marker-end="url(#arr)" />
+
+  <!-- Node 3: Handover -->
+  <rect x="548" y="98" width="164" height="114" rx="6" class="subpanel" />
+  <text x="564" y="120" class="kicker">HANDOVER</text>
+  <text x="564" y="142" class="label">Full VRAM Free</text>
+  <text x="564" y="162" class="mono-dim">asyncio.Lock</text>
+  <text x="564" y="179" class="mono-dim">del model + sync()</text>
+  <text x="564" y="196" class="mono">→ 0.7 GiB base</text>
+
+  <line x1="712" y1="155" x2="742" y2="155" class="arrow" marker-end="url(#arr)" />
+
+  <!-- Node 4: Stage 2 -->
+  <rect x="748" y="98" width="234" height="114" rx="6" class="panel" />
+  <rect x="764" y="110" width="96" height="18" rx="3" class="white-pill" />
+  <text x="812" y="123" text-anchor="middle" class="dark-txt">STAGE 2 · GPU</text>
+  <text x="966" y="123" text-anchor="end" class="mono">~4.9 GiB</text>
+  <text x="764" y="150" class="label">MedGemma 2 E4B</text>
+  <text x="764" y="169" class="muted">Q4_K_M + mmproj (llama-server)</text>
+  <text x="764" y="188" class="mono-dim">--reasoning off · --fit on</text>
+  <text x="764" y="202" class="mono-dim">Stop process → 0.7 GiB base</text>
+
+  <line x1="982" y1="155" x2="1012" y2="155" class="arrow" marker-end="url(#arr)" />
+
+  <!-- Node 5: Output -->
+  <rect x="1018" y="98" width="150" height="114" rx="6" class="panel" />
+  <text x="1034" y="120" class="kicker">OUTPUT</text>
+  <text x="1034" y="142" class="label">Clinical Report</text>
+  <text x="1034" y="162" class="muted">Before / After</text>
+  <text x="1034" y="180" class="muted">Structured JSON</text>
+  <text x="1034" y="198" class="mono-dim">100% Local</text>
+
+  <!-- SECTION 2: RESTORATION BENCHMARKS (LEFT) + VRAM & ROCOV2 (RIGHT) -->
+  <!-- Left Card: Unified 238,597-Scan Benchmarks -->
+  <rect x="32" y="242" width="560" height="332" rx="6" class="panel" />
+  <text x="52" y="268" class="kicker">02 / HELD-OUT RESTORATION (238,597-SCAN UNIFIED DATASET)</text>
+  <text x="52" y="306" class="big">33.21 dB</text>
+  <text x="208" y="294" class="mono">+11.55 dB mean PSNR gain</text>
+  <text x="208" y="310" class="mono-dim">SSIM 0.3510 → 0.9006 (+0.5496) · n=150/modality</text>
+  <line x1="52" y1="326" x2="572" y2="326" class="hairline" />
+
+  <!-- Legend -->
+  <rect x="52" y="340" width="10" height="10" rx="2" class="bar-before" />
+  <text x="68" y="349" class="mono-dim">Noisy Input (dB)</text>
+  <rect x="188" y="340" width="10" height="10" rx="2" class="bar-after" />
+  <text x="204" y="349" class="mono-dim">I-JEPA Restored (dB)</text>
+  <text x="572" y="349" text-anchor="end" class="mono-dim">Scale: 0–40 dB</text>
+
+  <!-- Row 1: Brain MRI -->
+  <text x="52" y="382" class="label">Brain MRI</text>
+  <text x="132" y="382" class="mono-dim">Alzheimer + BrainTumor</text>
+  <text x="572" y="382" text-anchor="end" class="mono">21.74 → 32.77 dB (+11.04) · SSIM 0.899</text>
+  <rect x="52" y="392" width="520" height="8" rx="2" class="track" />
+  <rect x="52" y="392" width="283" height="8" rx="2" class="bar-before" />
+  <rect x="52" y="403" width="520" height="8" rx="2" class="track" />
+  <rect x="52" y="403" width="426" height="8" rx="2" class="bar-after" />
+
+  <!-- Row 2: Chest X-Ray -->
+  <text x="52" y="444" class="label">Chest X-Ray</text>
+  <text x="148" y="444" class="mono-dim">Pneumonia + ChestMNIST</text>
+  <text x="572" y="444" text-anchor="end" class="mono">20.84 → 33.91 dB (+13.07) · SSIM 0.903</text>
+  <rect x="52" y="454" width="520" height="8" rx="2" class="track" />
+  <rect x="52" y="454" width="271" height="8" rx="2" class="bar-before" />
+  <rect x="52" y="465" width="520" height="8" rx="2" class="track" />
+  <rect x="52" y="465" width="441" height="8" rx="2" class="bar-after" />
+
+  <!-- Row 3: Multi-Plane CT -->
+  <text x="52" y="506" class="label">Multi-Plane CT</text>
+  <text x="166" y="506" class="mono-dim">OrganA + C + S</text>
+  <text x="572" y="506" text-anchor="end" class="mono">22.42 → 32.95 dB (+10.54) · SSIM 0.900</text>
+  <rect x="52" y="516" width="520" height="8" rx="2" class="track" />
+  <rect x="52" y="516" width="291" height="8" rx="2" class="bar-before" />
+  <rect x="52" y="527" width="520" height="8" rx="2" class="track" />
+  <rect x="52" y="527" width="428" height="8" rx="2" class="bar-after" />
+
+  <text x="52" y="558" class="mono-dim">Clean-scan identity preservation (noise=0.0): PSNR ~49.1 dB · SSIM 0.999 (zero blur)</text>
+
+  <!-- Right Top Card: Zero-Shot ROCOv2 Clinical Validation -->
+  <rect x="612" y="242" width="556" height="154" rx="6" class="panel" />
+  <text x="632" y="268" class="kicker">03 / ZERO-SHOT ROCOv2 CLINICAL VALIDATION (18 PUBMED SCANS)</text>
+  <text x="632" y="310" class="big">−57%</text>
+  <text x="726" y="297" class="label">Fewer Noise-Limited MedGemma 2 Reports</text>
+  <text x="726" y="314" class="mono-dim">14/18 (77.8%) degraded → 6/18 (33.3%) after I-JEPA (MRI: 6/6 → 1/6)</text>
+  <line x1="632" y1="332" x2="1148" y2="332" class="hairline" />
+  <text x="632" y="356" class="mono">OOD PSNR: 21.56 → 25.63 dB (+4.07)</text>
+  <text x="900" y="356" class="mono">OOD SSIM: 0.384 → 0.601 (+0.217)</text>
+  <text x="632" y="378" class="mono-dim">Structured JSON validity: 36/36 (100%) · Strict sequential VRAM peak: 4,918 MiB</text>
+
+  <!-- Right Bottom Card: 8 GB VRAM Handover Profile -->
+  <rect x="612" y="416" width="556" height="158" rx="6" class="panel" />
+  <text x="632" y="442" class="kicker">04 / STRICT 8 GB VRAM HANDOVER PROFILE (CAP 8,192 MiB)</text>
+
+  <!-- 5-stage horizontal bars -->
+  <text x="632" y="468" class="mono-dim">Baseline</text>
+  <rect x="748" y="459" width="320" height="8" rx="2" class="track" />
+  <rect x="748" y="459" width="28" height="8" rx="2" class="bar-before" />
+  <text x="1148" y="468" text-anchor="end" class="mono">737 MiB</text>
+
+  <text x="632" y="490" class="mono-dim">Stage 1 Peak</text>
+  <rect x="748" y="481" width="320" height="8" rx="2" class="track" />
+  <rect x="748" y="481" width="82" height="8" rx="2" class="bar-mid" />
+  <text x="1148" y="490" text-anchor="end" class="mono">2,105 MiB</text>
+
+  <text x="632" y="512" class="mono-dim">Post-S1 Unload</text>
+  <rect x="748" y="503" width="320" height="8" rx="2" class="track" />
+  <rect x="748" y="503" width="29" height="8" rx="2" class="bar-before" />
+  <text x="1148" y="512" text-anchor="end" class="mono">747 MiB</text>
+
+  <text x="632" y="534" class="mono-dim">Stage 2 Peak</text>
+  <rect x="748" y="525" width="320" height="8" rx="2" class="track" />
+  <rect x="748" y="525" width="194" height="8" rx="2" class="bar-after" />
+  <text x="1148" y="534" text-anchor="end" class="mono">4,966 MiB</text>
+
+  <text x="632" y="556" class="mono-dim">Post-S2 Stop</text>
+  <rect x="748" y="547" width="320" height="8" rx="2" class="track" />
+  <rect x="748" y="547" width="29" height="8" rx="2" class="bar-before" />
+  <text x="1148" y="556" text-anchor="end" class="mono">747 MiB</text>
+
+  <!-- Footer -->
+  <line x1="32" y1="596" x2="1168" y2="596" class="hairline" />
+  <text x="32" y="620" class="mono-dim">github.com/kitteket2/medjepa · Apache License 2.0 · Checkpoint 23.44 MiB</text>
+  <text x="1168" y="620" text-anchor="end" class="mono-dim">Research prototype only — not a certified medical device</text>
+</svg>
