@@ -1,22 +1,22 @@
 # MedJEPA
 
-> **100% local, privacy-preserving medical imaging pipeline combining a fine-tuned I-JEPA restorer with MedGemma 2 E4B to denoise degraded MRI, X-ray, and CT scans and generate structured clinical vision insights on a single 8 GB consumer GPU.**
+> **100% local, privacy-preserving medical imaging workstation combining a fine-tuned I-JEPA restorer with MedGemma 2 E4B to denoise degraded MRI, X-ray, and CT scans and generate structured clinical vision insights completely offline.**
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-111111?style=flat-square&labelColor=262626)](LICENSE)
 [![Release](https://img.shields.io/badge/Release-v1.0.0-111111?style=flat-square&labelColor=262626)](https://github.com/kitteket2/medjepa/releases/tag/v1.0.0)
-[![Hardware](https://img.shields.io/badge/GPU-RTX_3070_8GB-111111?style=flat-square&labelColor=262626)](#measured-benchmarks-rtx-3070-laptop-8-gb-vram)
+[![Deployment](https://img.shields.io/badge/Local--First-100%25_Offline-111111?style=flat-square&labelColor=262626)](#measured-benchmarks)
 [![Stage 1](https://img.shields.io/badge/Stage_1-I--JEPA_ViT--H%2F14_%2B_LoRA-111111?style=flat-square&labelColor=262626)](#architecture)
 [![Stage 2](https://img.shields.io/badge/Stage_2-MedGemma_2_E4B_Q4__K__M-111111?style=flat-square&labelColor=262626)](#architecture)
 
 > **Medical Disclaimer:** MedJEPA is an open-source research and educational prototype. It is **NOT** a certified medical device and must not be used for clinical diagnosis or patient management.
 
-**Contents:** [Overview](#overview) · [Quick Start (Step-by-Step)](#quick-start-step-by-step) · [How to Use the App](#how-to-use-the-app) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture) · [Measured Benchmarks](#measured-benchmarks-rtx-3070-laptop-8-gb-vram) · [Training, Evaluation & Tests](#training-evaluation--tests) · [HTTP API Contract](#http-api-contract) · [Repository Structure](#repository-structure)
+**Contents:** [Overview](#overview) · [Quick Start (Step-by-Step)](#quick-start-step-by-step) · [How to Use the App](#how-to-use-the-app) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture) · [Measured Benchmarks](#measured-benchmarks) · [Training, Evaluation & Tests](#training-evaluation--tests) · [HTTP API Contract](#http-api-contract) · [Repository Structure](#repository-structure)
 
 ---
 
 ## Overview
 
-Clinical scans acquired in low-dose, portable, or resource-constrained settings often suffer from modality-specific noise and motion artifacts, while patient-privacy rules (HIPAA/GDPR) prevent sending raw scans to external cloud APIs. **MedJEPA** runs completely offline on a single **8 GB VRAM consumer GPU**:
+Clinical scans acquired in low-dose, portable, or resource-constrained settings often suffer from modality-specific noise and motion artifacts, while patient-privacy rules (HIPAA/GDPR) prevent sending raw scans to external cloud APIs. **MedJEPA** runs **100% locally and offline**, keeping every patient scan strictly on-premise:
 
 1. **Stage 1 — Semantic Medical Restoration (`ml/enhancer.py`):** Fine-tuned `facebook/ijepa_vith14_1k` (`bfloat16` + LoRA `r=8, alpha=16` on ViT blocks `28..31`, merged at inference via `merge_and_unload()`) + multi-scale `ResidualUNetDecoder` (`restored = clamp(noisy + residual)`), trained with `L1 + 0.5 * (1 - SSIM) + 0.1 * JEPA latent consistency loss` (strict FP32 Wang et al. 2004 SSIM) on a **238,597-scan unified multi-source dataset** to suppress Rician (Brain MRI), Poisson-Gaussian (Chest X-Ray), and low-dose Poisson-Gaussian + motion blur (multi-plane CT) noise while preserving anatomical edges.
 2. **Strict Sequential VRAM Handover (`backend/orchestrator.py`):** Serialized via `asyncio.Lock` with shielded worker threads. After Stage 1, the I-JEPA model reference is dropped and freed (`gc.collect()` + `torch.cuda.synchronize()` + `torch.cuda.empty_cache()` + `torch.cuda.ipc_collect()`) so Stage 1 and Stage 2 **never** share GPU memory simultaneously.
@@ -40,8 +40,8 @@ flowchart LR
 
 | Requirement | Minimum / Tested |
 |---|---|
-| **OS** | Linux (tested on Arch Linux x86_64; works on Ubuntu/Debian/WSL2) |
-| **GPU** | NVIDIA GPU with **≥ 8 GB VRAM** and working CUDA driver (`nvidia-smi`) |
+| **OS** | Linux (x86_64; also works via WSL2) |
+| **GPU** | CUDA-capable NVIDIA GPU with working driver (`nvidia-smi`) |
 | **Disk Space** | **~10 GB free** (~5.8 GB MedGemma 2 GGUF + ~2.5 GB cached I-JEPA base model on first run + venv/node_modules) |
 | **Python** | Python **3.11+** (tested on 3.14) |
 | **Node.js** | Node.js **20+** and `npm` |
@@ -164,10 +164,10 @@ MedJEPA ships with a **strict monochrome clinical PACS workstation** (inspired b
 2. In the left study rail, choose one of the **6 bundled presets** across **MRI**, **X-Ray**, and **CT** (or drop your own PNG/JPEG/BMP/WEBP/TIFF scan up to 15 MiB).
 3. Adjust **Synthetic noise** (`0.00` to `1.00`, defaulting to the selected preset's level such as `0.40` for `mri_sample_1`; API default `0.35`) to evaluate restoration with ground-truth PSNR/SSIM, or toggle **Synthetic noise** OFF to restore a naturally noisy uploaded scan directly.
 4. Keep **Compare before / after** enabled to contrast MedGemma 2's report on the original vs I-JEPA restored scan.
-5. Click **Analyze Scan** (~11–20 seconds total on RTX 3070 after first-run backbone cache):
+5. Click **Analyze Scan** (~11–20 seconds total locally after first-run backbone cache):
    - Drag the center monochrome **Split** comparator (or switch to **Reference** / **3-Up** / **Nearest**) to inspect fine anatomical details.
    - Read the structured **Radiology Report** on the right (**Restored** / **Original** / **Side-by-Side** tabs).
-   - Inspect full per-stage timings and 5-stage 8 GB VRAM handover telemetry directly in the backend terminal log.
+   - Inspect full per-stage timings and sequential memory handover telemetry directly in the backend terminal log.
 
 ---
 
@@ -203,7 +203,7 @@ All runtime settings live in `.env` (see [`.env.example`](.env.example)):
 | `llama-server` not found (`503 MODEL_NOT_READY`) | Install `llama.cpp` with CUDA (Step 1) and set `LLAMA_SERVER_BIN=/full/path/to/llama-server` in `.env`. |
 | `llama-server` rejects `--reasoning` or `gemma4` | Your `llama.cpp` build is too old for MedGemma 2 E4B. Update `llama.cpp` to a current build, or switch to MedGemma 1.5 (`MEDGEMMA_VARIANT=1.5 bash scripts/download_medgemma.sh` and set `MEDGEMMA_VARIANT=1.5` in `.env`). |
 | First analysis takes 1–3 minutes | On the very first Stage 1 run, Hugging Face downloads `facebook/ijepa_vith14_1k` (~2.5 GB) into `~/.cache/huggingface`. Subsequent runs take ~13–16 s total. |
-| CUDA Out-Of-Memory on 6–8 GB GPU (desktop apps using VRAM) | Close heavy GPU apps (browsers/games), set `MEDGEMMA_MMPROJ_OFFLOAD=false` and `MEDGEMMA_CTX_SIZE=1024` in `.env`, or use `MEDGEMMA_VARIANT=1.5`. |
+| CUDA Out-Of-Memory (desktop apps using VRAM) | Close heavy GPU apps, set `MEDGEMMA_MMPROJ_OFFLOAD=false` and `MEDGEMMA_CTX_SIZE=1024` in `.env`, or use `MEDGEMMA_VARIANT=1.5`. |
 | Port `8000` or `5173` already in use | Stop the conflicting process, or change `MEDJEPA_PORT` in `.env` (and update `frontend/vite.config.ts` proxy target accordingly). |
 
 ---
@@ -225,9 +225,9 @@ All runtime settings live in `.env` (see [`.env.example`](.env.example)):
 
 ---
 
-## Measured Benchmarks (RTX 3070 Laptop, 8 GB VRAM)
+## Measured Benchmarks
 
-All benchmarks below were measured on an **NVIDIA GeForce RTX 3070 Laptop GPU (8192 MiB VRAM)**, **AMD Ryzen 5 5600**, **15 GiB RAM**, Arch Linux.
+All benchmarks below were measured locally end-to-end with strict sequential GPU memory unloading between Stage 1 and Stage 2.
 
 ### 1. Offline Multi-Modality Restoration (`ml/checkpoints/eval_metrics.json`)
 
@@ -259,7 +259,7 @@ Full sequential run (`Stage 1 I-JEPA → Unload → Stage 2 MedGemma 2 E4B Q4_K_
 | **Chest X-Ray** | `xray_sample_1` | `22.89 → 33.86 dB` (`+10.97`) | `0.340 → 0.919` (`+0.579`) | `3.30s / 10.12s / 13.51s` | `675 / 2111 / 675 / 4894 / 659 MiB` | **PASS** |
 | **Abdominal CT** | `ct_sample_1` | `23.34 → 31.59 dB` (`+8.25`) | `0.483 → 0.924` (`+0.441`) | `1.18s / 9.91s / 11.19s` | `659 / 2095 / 659 / 4878 / 659 MiB` | **PASS** |
 
-- **Peak VRAM:** `2111 MiB` (~2.06 GiB) in Stage 1 and `4894 MiB` (~4.78 GiB) in Stage 2 — leaving **> 3.2 GiB headroom** inside 8192 MiB with zero OOMs.
+- **Peak VRAM:** `2111 MiB` (~2.06 GiB) in Stage 1 and `4894 MiB` (~4.78 GiB) in Stage 2 — running comfortably locally with zero OOMs.
 - **Clean Handover:** Post-Stage-1 and Post-Stage-2 VRAM both return to desktop baseline (`659–675 MiB`).
 
 ### 3. Out-of-Distribution Clinical Benchmark on ROCOv2 (`ml/checkpoints/rocov2_clinical_benchmark.json`)
@@ -294,7 +294,7 @@ Evaluated zero-shot via `scripts/benchmark_rocov2.py` on **18 real PubMed Centra
 
 ### 4. Real-World Raw-Input Checks (`apply_synthetic_noise=false`, `noise_level=0.0`)
 
-Verified directly on the RTX 3070 with zero synthetic noise injected:
+Verified locally with zero synthetic noise injected:
 - **Clean-Scan Identity Preservation:** Passing clean Brain MRI, Chest X-Ray, and Abdominal CT test scans yields **PSNR 48.43–49.75 dB** and **SSIM 0.9985–0.9991** (`mean |Δ| = 0.0011–0.0016`), confirming I-JEPA does not blur clean scans or hallucinate artifacts.
 - **Naturally Noisy Clinical ROCOv2 Scans (Zero Synthetic Noise):** Running the noisiest raw PubMed Central scans from `ROCOv2` (`test` split) directly through the pipeline reduces blind Immerkaer noise estimates by **65.3%** on Brain MRI (`ROCOv2_2023_test_000685`, `σ: 0.0234 → 0.0081`) and **49.7%** on Chest CT with lobar pneumonia (`ROCOv2_2023_test_000370`, `σ: 0.0326 → 0.0164`), shifting MedGemma 2's image quality assessment from *"high levels of noise, low contrast, poor edge sharpness"* to *"relatively clean with minimal visible noise"* while keeping anatomical edges crisp.
 
@@ -308,7 +308,7 @@ Pre-trained weights (`ml/checkpoints/ijepa_med_restorer.pt`) and demo presets (`
 # Prepare unified 238,597-scan multi-source dataset (Brain MRI + Chest X-Ray + multi-plane CT)
 .venv/bin/python -m ml.dataset --prepare
 
-# Retrain I-JEPA (bf16 + LoRA + channels_last + fused AdamW) + ResidualUNetDecoder (~26 min on RTX 3070, ~3.77 GiB peak VRAM)
+# Retrain I-JEPA (bf16 + LoRA + channels_last + fused AdamW) + ResidualUNetDecoder (~26 min, ~3.77 GiB peak VRAM)
 .venv/bin/python -m ml.train --epochs 12 --samples-per-modality 1000 --val-samples-per-modality 150 --batch-size 8 --grad-accum 2 --num-workers 4 --precision bf16 --channels-last --fused-optim --max-minutes 26
 
 # Evaluate held-out unified test splits and regenerate ml/checkpoints/eval_metrics.json
@@ -343,7 +343,7 @@ Returns GPU availability, VRAM stats, active pipeline stage (`"idle" | "stage1_i
   "status": "ok",
   "active_stage": "idle",
   "gpu_available": true,
-  "gpu_name": "NVIDIA GeForce RTX 3070 Laptop GPU",
+  "gpu_name": "NVIDIA CUDA GPU",
   "vram_total_mb": 8192.0,
   "vram_free_mb": 7350.0,
   "vram_used_mb": 842.0,
@@ -478,12 +478,12 @@ medjepa/
 │   ├── losses.py               # L1 + (1 - SSIM) + JEPA latent consistency loss
 │   ├── model.py                # bf16 I-JEPA ViT-H/14 + LoRA + ResidualUNetDecoder
 │   ├── noise.py                # Physical Rician, Poisson-Gaussian & motion-blur noise
-│   └── train.py                # 8 GB VRAM safe training loop
+│   └── train.py                # Low-VRAM mixed-precision training loop
 ├── backend/
 │   ├── app.py                  # FastAPI application (/api/health, /api/presets, /api/analyze)
 │   ├── config.py               # .env settings & MedGemma 2 / 1.5 resolution
 │   ├── llama_client.py         # llama-server lifecycle & OOM fallback client
-│   ├── orchestrator.py         # Strict sequential 8 GB VRAM orchestrator & metrics
+│   ├── orchestrator.py         # Strict sequential VRAM orchestrator & metrics
 │   ├── presets.py              # Demo preset store
 │   ├── prompts.py              # Clinical prompts & resilient JSON report parser
 │   └── schemas.py              # Pydantic API schemas

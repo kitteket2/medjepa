@@ -35,11 +35,11 @@
   <text x="32" y="40" class="title">MedJEPA</text>
   <text x="136" y="39" class="subtitle">Local Sequential Medical Image Restoration &amp; Clinical Vision Architecture</text>
   <rect x="944" y="20" width="224" height="24" rx="4" class="pill" />
-  <text x="1056" y="36" text-anchor="middle" class="mono">RTX 3070 8 GB · 100% OFFLINE</text>
+  <text x="1056" y="36" text-anchor="middle" class="mono">100% LOCAL · PRIVACY-PRESERVING</text>
   <line x1="32" y1="58" x2="1168" y2="58" class="hairline" />
 
   <!-- SECTION 1: SEQUENTIAL PIPELINE -->
-  <text x="32" y="84" class="kicker">01 / SEQUENTIAL 8 GB VRAM PIPELINE</text>
+  <text x="32" y="84" class="kicker">01 / LOCAL SEQUENTIAL CLINICAL PIPELINE</text>
 
   <!-- Node 1: Input -->
   <rect x="32" y="98" width="188" height="114" rx="6" class="panel" />
@@ -149,35 +149,20 @@
   <text x="900" y="356" class="mono">OOD SSIM: 0.384 → 0.601 (+0.217)</text>
   <text x="632" y="378" class="mono-dim">Structured JSON validity: 36/36 (100%) · Strict sequential VRAM peak: 4,918 MiB</text>
 
-  <!-- Right Bottom Card: 8 GB VRAM Handover Profile -->
+  <!-- Right Bottom Card: Real-World Raw-Input Verification (Zero Synthetic Noise) -->
   <rect x="612" y="416" width="556" height="158" rx="6" class="panel" />
-  <text x="632" y="442" class="kicker">04 / STRICT 8 GB VRAM HANDOVER PROFILE (CAP 8,192 MiB)</text>
+  <text x="632" y="442" class="kicker">04 / REAL-WORLD RAW-INPUT VERIFICATION (NO SYNTHETIC NOISE)</text>
 
-  <!-- 5-stage horizontal bars -->
-  <text x="632" y="468" class="mono-dim">Baseline</text>
-  <rect x="748" y="459" width="320" height="8" rx="2" class="track" />
-  <rect x="748" y="459" width="28" height="8" rx="2" class="bar-before" />
-  <text x="1148" y="468" text-anchor="end" class="mono">737 MiB</text>
+  <text x="632" y="472" class="label">Clean-Scan Identity Preservation</text>
+  <text x="1148" y="472" text-anchor="end" class="mono">48.4–49.8 dB · SSIM 0.999</text>
+  <text x="632" y="490" class="mono-dim">MRI, X-Ray &amp; CT pass through near-losslessly (mean |Δ| ≈ 0.001, zero blur)</text>
 
-  <text x="632" y="490" class="mono-dim">Stage 1 Peak</text>
-  <rect x="748" y="481" width="320" height="8" rx="2" class="track" />
-  <rect x="748" y="481" width="82" height="8" rx="2" class="bar-mid" />
-  <text x="1148" y="490" text-anchor="end" class="mono">2,105 MiB</text>
+  <line x1="632" y1="504" x2="1148" y2="504" class="hairline" />
 
-  <text x="632" y="512" class="mono-dim">Post-S1 Unload</text>
-  <rect x="748" y="503" width="320" height="8" rx="2" class="track" />
-  <rect x="748" y="503" width="29" height="8" rx="2" class="bar-before" />
-  <text x="1148" y="512" text-anchor="end" class="mono">747 MiB</text>
-
-  <text x="632" y="534" class="mono-dim">Stage 2 Peak</text>
-  <rect x="748" y="525" width="320" height="8" rx="2" class="track" />
-  <rect x="748" y="525" width="194" height="8" rx="2" class="bar-after" />
-  <text x="1148" y="534" text-anchor="end" class="mono">4,966 MiB</text>
-
-  <text x="632" y="556" class="mono-dim">Post-S2 Stop</text>
-  <rect x="748" y="547" width="320" height="8" rx="2" class="track" />
-  <rect x="748" y="547" width="29" height="8" rx="2" class="bar-before" />
-  <text x="1148" y="556" text-anchor="end" class="mono">747 MiB</text>
+  <text x="632" y="528" class="label">Naturally Noisy ROCOv2 Scans</text>
+  <text x="1148" y="528" text-anchor="end" class="mono">−65.3% MRI · −49.7% CT σ</text>
+  <text x="632" y="546" class="mono-dim">Removes real acquisition grain while keeping cortex &amp; air bronchograms crisp</text>
+  <text x="632" y="562" class="mono-dim">MedGemma shifts from "noise-obscured" to "clear anatomical visibility"</text>
 
   <!-- Footer -->
   <line x1="32" y1="596" x2="1168" y2="596" class="hairline" />
