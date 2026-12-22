@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import binascii
 import io
 import json
 import sys
@@ -12,33 +13,70 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from PIL import Image
+from PIL import Image, UnidentifiedImageError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+_EMPTY_REPORT_MARKER = "Model returned an empty response."
+_FALLBACK_CONFIDENCE_MARKER = "Fallback parser extracted prose"
+
 
 def _verify_png_data_url(data_url: str | None) -> bool:
+    """Validate that a base64 data URL decodes to a genuine 224x224 RGB PNG image."""
     if not data_url or not data_url.startswith("data:image/png;base64,"):
         return False
-    raw = base64.b64decode(data_url.split(",", 1)[1], validate=True)
-    with Image.open(io.BytesIO(raw)) as img:
-        img.load()
-        return img.size == (224, 224) and img.mode == "RGB"
+    try:
+        raw = base64.b64decode(data_url.split(",", 1)[1], validate=True)
+        with Image.open(io.BytesIO(raw)) as img:
+            img.load()
+            return img.format == "PNG" and img.size == (224, 224) and img.mode == "RGB"
+    except (binascii.Error, ValueError, UnidentifiedImageError, OSError):
+        return False
 
 
 def _fmt_num(val: float | None, fmt: str = ".2f", suffix: str = "") -> str:
+    """Format an optional numeric metric, returning 'N/A' when missing."""
     if val is None:
         return "N/A"
     return f"{val:{fmt}}{suffix}"
 
 
 def _truncate(text: str, limit: int = 72) -> str:
+    """Collapse whitespace and truncate long report snippets for table display."""
     collapsed = " ".join(text.split())
     if len(collapsed) <= limit:
         return collapsed
     return collapsed[: limit - 3] + "..."
+
+
+def _safe_json_response(resp: Any) -> tuple[int, dict[str, Any]]:
+    """Extract (status_code, json_dict) without crashing on non-JSON 5xx/proxy bodies."""
+    try:
+        body = resp.json()
+        if isinstance(body, dict):
+            return int(resp.status_code), body
+        return int(resp.status_code), {"raw": body}
+    except (ValueError, json.JSONDecodeError):
+        return int(resp.status_code), {"detail": getattr(resp, "text", "")[:500]}
+
+
+def _check_clinical_report(report: dict[str, Any], label: str, failures: list[str]) -> None:
+    """Verify a Stage 2 ClinicalReport is non-empty and not a prose/empty fallback."""
+    summary = str(report.get("summary", "")).strip()
+    raw_text = str(report.get("raw_text", "")).strip()
+    confidence_note = str(report.get("confidence_note", ""))
+    findings = report.get("findings")
+
+    if not raw_text:
+        failures.append(f"empty {label}.raw_text")
+    if not summary or summary == _EMPTY_REPORT_MARKER:
+        failures.append(f"empty or fallback {label}.summary")
+    if not isinstance(findings, list) or len(findings) < 1:
+        failures.append(f"missing {label}.findings")
+    if _FALLBACK_CONFIDENCE_MARKER in confidence_note:
+        failures.append(f"{label} fell back to unstructured prose parsing")
 
 
 def _run_checks(
@@ -49,6 +87,7 @@ def _run_checks(
     vram_limit_mb: float,
     release_tol_mb: float,
 ) -> tuple[bool, list[dict[str, Any]], dict[str, Any]]:
+    """Run health, preset discovery, and 3-modality MRI/X-Ray/CT E2E verification."""
     health_status, health = get_fn("/api/health")
     if health_status != 200 or health.get("status") != "ok":
         print(f"[FAIL] /api/health returned status={health_status}: {health}", file=sys.stderr)
@@ -106,6 +145,13 @@ def _run_checks(
         comp = body.get("comparison_summary") or ""
 
         failures: list[str] = []
+        if body.get("modality") != modality:
+            failures.append(f"modality mismatch: expected {modality!r}, got {body.get('modality')!r}")
+        if body.get("noise_applied") is not True:
+            failures.append("expected noise_applied=True")
+        if not str(body.get("disclaimer", "")).strip():
+            failures.append("empty disclaimer")
+
         for k in ("reference_clean_base64", "noisy_input_base64", "enhanced_base64"):
             if not _verify_png_data_url(images.get(k)):
                 failures.append(f"invalid 224x224 RGB PNG for {k}")
@@ -117,10 +163,8 @@ def _run_checks(
         if ssim_gain is None or ssim_gain <= 0.0:
             failures.append(f"non-positive SSIM gain ({ssim_gain})")
 
-        if not str(report_enh.get("summary", "")).strip():
-            failures.append("empty report_enhanced.summary")
-        if not str(report_noisy.get("summary", "")).strip():
-            failures.append("empty report_noisy.summary")
+        _check_clinical_report(report_enh, "report_enhanced", failures)
+        _check_clinical_report(report_noisy, "report_noisy", failures)
         if not str(comp).strip():
             failures.append("empty comparison_summary")
 
@@ -173,10 +217,16 @@ def _run_checks(
             all_passed = False
             print(f"[FAIL] {modality.upper()} checks failed: {'; '.join(failures)}", file=sys.stderr)
 
+    post_status, post_health = get_fn("/api/health")
+    if post_status != 200 or post_health.get("active_stage") != "idle":
+        print(f"[FAIL] Post-run /api/health not idle (status={post_status}): {post_health}", file=sys.stderr)
+        all_passed = False
+
     return all_passed, records, health
 
 
 def _print_summary_table(records: list[dict[str, Any]]) -> None:
+    """Print an aligned summary table of PSNR/SSIM gains, latencies, and 5-point VRAM."""
     if not records:
         return
     print("\n=== MedJEPA Real-GPU E2E Verification Summary ===")
@@ -189,11 +239,11 @@ def _print_summary_table(records: list[dict[str, Any]]) -> None:
     for r in records:
         psnr_str = (
             f"{_fmt_num(r['psnr_noisy_db'])}->{_fmt_num(r['psnr_enhanced_db'])} "
-            f"(+{_fmt_num(r['psnr_gain_db'])})"
+            f"({_fmt_num(r['psnr_gain_db'], '+.2f')})"
         )
         ssim_str = (
             f"{_fmt_num(r['ssim_noisy'], '.3f')}->{_fmt_num(r['ssim_enhanced'], '.3f')} "
-            f"(+{_fmt_num(r['ssim_gain'], '.3f')})"
+            f"({_fmt_num(r['ssim_gain'], '+.3f')})"
         )
         t_str = (
             f"{r['stage1_ms'] / 1000.0:.2f}/"
@@ -219,6 +269,7 @@ def _print_summary_table(records: list[dict[str, Any]]) -> None:
 
 
 def main() -> int:
+    """CLI entry point supporting either a live --base-url server or in-process TestClient."""
     parser = argparse.ArgumentParser(description="Run MedJEPA real-GPU end-to-end verification.")
     parser.add_argument(
         "--base-url",
@@ -232,12 +283,35 @@ def main() -> int:
     parser.add_argument("--json-out", type=str, default="")
     args = parser.parse_args()
 
+    if not (0.0 < args.noise_level <= 1.0):
+        print(
+            f"[FAIL] --noise-level must be in (0.0, 1.0] for PSNR/SSIM verification, got {args.noise_level}",
+            file=sys.stderr,
+        )
+        return 2
+
+    def _make_request_fns(client: Any):
+        def _get(path: str) -> tuple[int, dict[str, Any]]:
+            try:
+                return _safe_json_response(client.get(path))
+            except httpx.HTTPError as exc:
+                return 0, {"detail": f"HTTP GET {path} failed: {exc}"}
+
+        def _post(path: str, data: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+            try:
+                return _safe_json_response(client.post(path, data=data))
+            except httpx.HTTPError as exc:
+                return 0, {"detail": f"HTTP POST {path} failed: {exc}"}
+
+        return _get, _post
+
     if args.base_url:
         base = args.base_url.rstrip("/")
         with httpx.Client(base_url=base, timeout=180.0) as client:
+            get_fn, post_fn = _make_request_fns(client)
             passed, records, health = _run_checks(
-                lambda path: (lambda r: (r.status_code, r.json()))(client.get(path)),
-                lambda path, data: (lambda r: (r.status_code, r.json()))(client.post(path, data=data)),
+                get_fn,
+                post_fn,
                 noise_level=args.noise_level,
                 vram_limit_mb=args.vram_limit_mb,
                 release_tol_mb=args.release_tolerance_mb,
@@ -245,12 +319,13 @@ def main() -> int:
     else:
         from fastapi.testclient import TestClient
 
-        from backend.app import app
+        from backend.app import create_app
 
-        with TestClient(app) as client:
+        with TestClient(create_app()) as client:
+            get_fn, post_fn = _make_request_fns(client)
             passed, records, health = _run_checks(
-                lambda path: (lambda r: (r.status_code, r.json()))(client.get(path)),
-                lambda path, data: (lambda r: (r.status_code, r.json()))(client.post(path, data=data)),
+                get_fn,
+                post_fn,
                 noise_level=args.noise_level,
                 vram_limit_mb=args.vram_limit_mb,
                 release_tol_mb=args.release_tolerance_mb,

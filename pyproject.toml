@@ -5,10 +5,38 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "medjepa"
 version = "1.0.0"
-description = "Local medical image restoration and clinical reasoning pipeline combining fine-tuned I-JEPA with MedGemma 2."
+description = "Local medical image restoration and clinical reasoning pipeline combining fine-tuned I-JEPA with MedGemma 2 / 1.5."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
+dependencies = [
+    "torch>=2.10.0",
+    "torchvision>=0.25.0",
+    "transformers>=5.0.0",
+    "peft>=0.15.0",
+    "medmnist>=3.0.2",
+    "scikit-image>=0.25.0",
+    "pillow>=11.0.0",
+    "numpy>=2.0.0",
+    "accelerate>=1.0.0",
+    "safetensors>=0.5.0",
+    "huggingface_hub>=0.30.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.34.0",
+    "python-multipart>=0.0.20",
+    "httpx>=0.28.0",
+    "pydantic>=2.10.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.25.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["backend*", "ml*"]
+exclude = ["ml.data*", "ml.checkpoints*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

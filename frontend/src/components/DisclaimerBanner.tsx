@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { ShieldAlert } from "lucide-react";
 
 interface DisclaimerBannerProps {
@@ -5,10 +6,13 @@ interface DisclaimerBannerProps {
   compact?: boolean;
 }
 
-export const DEFAULT_DISCLAIMER =
+const DEFAULT_DISCLAIMER =
   "MedJEPA is an open-source research and educational prototype. It is NOT a certified medical device and must not be used for clinical diagnosis or patient management.";
 
-export function DisclaimerBanner({ disclaimer, compact = false }: DisclaimerBannerProps) {
+export const DisclaimerBanner = memo(function DisclaimerBanner({
+  disclaimer,
+  compact = false,
+}: DisclaimerBannerProps) {
   const text = disclaimer && disclaimer.trim().length > 0 ? disclaimer : DEFAULT_DISCLAIMER;
 
   return (
@@ -32,4 +36,4 @@ export function DisclaimerBanner({ disclaimer, compact = false }: DisclaimerBann
       </div>
     </div>
   );
-}
+});

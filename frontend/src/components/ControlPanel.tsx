@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from "react";
+import { memo, useEffect, useRef, useState, type DragEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -37,7 +37,6 @@ interface ControlPanelProps {
   onClinicalContextChange: (text: string) => void;
   isRunning: boolean;
   activeStage: ActiveStage;
-  elapsedSeconds: number;
   canRun: boolean;
   errorMessage: string | null;
   onRunPipeline: () => void;
@@ -55,9 +54,40 @@ const MODALITIES: Array<{
 ];
 
 const ACCEPTED_EXTENSIONS = ".png,.jpg,.jpeg,.bmp,.webp,.tif,.tiff";
+const ALLOWED_EXTENSIONS_RE = /\.(png|jpe?g|bmp|webp|tiff?)$/i;
+const ALLOWED_MIME_TYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  "image/bmp",
+  "image/x-ms-bmp",
+  "image/webp",
+  "image/tiff",
+]);
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
-export function ControlPanel({
+/**
+ * Self-contained 1 Hz elapsed timer isolated from `App` and `ControlPanel`
+ * so per-second ticks do not re-render heavy viewport/report trees.
+ */
+function ElapsedTimer({ isRunning }: { isRunning: boolean }) {
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!isRunning) {
+      setElapsedSeconds(0);
+      return;
+    }
+    setElapsedSeconds(0);
+    const timerId = window.setInterval(() => {
+      setElapsedSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(timerId);
+  }, [isRunning]);
+
+  return <span className="font-mono text-cyan-300">{elapsedSeconds}s</span>;
+}
+
+export const ControlPanel = memo(function ControlPanel({
   modality,
   onModalityChange,
   presets,
@@ -80,7 +110,6 @@ export function ControlPanel({
   onClinicalContextChange,
   isRunning,
   activeStage,
-  elapsedSeconds,
   canRun,
   errorMessage,
   onRunPipeline,
@@ -92,22 +121,47 @@ export function ControlPanel({
 
   const handleCandidateFile = (file: File | undefined | null) => {
     if (!file) return;
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setFileValidationError("File exceeds 15 MB limit. Please select a smaller scan image.");
+    if (file.size === 0) {
+      setFileValidationError(
+        "Selected file is empty (0 bytes). Please choose a valid scan image."
+      );
       return;
     }
-    if (
-      file.type &&
-      !file.type.startsWith("image/") &&
-      !/\.(png|jpe?g|bmp|webp|tiff?)$/i.test(file.name)
-    ) {
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setFileValidationError("File exceeds 15 MiB limit. Please select a smaller scan image.");
+      return;
+    }
+
+    const mime = file.type.trim().toLowerCase();
+    const hasAllowedExtension = ALLOWED_EXTENSIONS_RE.test(file.name);
+    // Reject unsupported image/* types (e.g. SVG/GIF/AVIF) and enforce extension validation
+    // even when the browser leaves `file.type` empty or reports `application/octet-stream`.
+    const isAllowedFormat =
+      mime.length > 0
+        ? ALLOWED_MIME_TYPES.has(mime) ||
+          (mime === "application/octet-stream" && hasAllowedExtension)
+        : hasAllowedExtension;
+
+    if (!isAllowedFormat) {
       setFileValidationError(
         "Unsupported file format. Accepted: PNG, JPEG, BMP, WEBP, TIFF."
       );
       return;
     }
+
     setFileValidationError(null);
     onFileSelected(file);
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (!isRunning) setIsDragging(true);
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setIsDragging(false);
+    }
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
@@ -119,26 +173,39 @@ export function ControlPanel({
   };
 
   const activeModalityInfo = MODALITIES.find((m) => m.id === modality) ?? MODALITIES[1];
+  const effectiveNoiseActive = applySyntheticNoise && noiseLevel > 0;
 
   return (
     <aside className="flex flex-col gap-4 rounded-2xl border border-slate-800/90 bg-[#111827] p-4 shadow-xl shadow-black/30 sm:p-5">
       {/* Modality Selector */}
       <section>
-        <div className="mb-2 flex items-center justify-between">
-          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span
+            id="modality-selector-label"
+            className="text-xs font-semibold uppercase tracking-wider text-slate-400"
+          >
             1. Imaging Modality
-          </label>
-          <span className="font-mono text-[11px] text-cyan-400">
-            {activeModalityInfo.noiseSummary}
+          </span>
+          <span
+            className={`font-mono text-[11px] ${
+              applySyntheticNoise ? "text-cyan-400" : "text-slate-500"
+            }`}
+          >
+            {applySyntheticNoise ? activeModalityInfo.noiseSummary : "Synthetic noise OFF"}
           </span>
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        <div
+          role="group"
+          aria-labelledby="modality-selector-label"
+          className="grid grid-cols-3 gap-2"
+        >
           {MODALITIES.map((item) => {
             const active = modality === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
+                aria-pressed={active}
                 disabled={isRunning}
                 onClick={() => onModalityChange(item.id)}
                 className={`rounded-xl border px-3 py-2 text-center text-sm font-medium transition ${
@@ -168,16 +235,16 @@ export function ControlPanel({
         {presetsLoading ? (
           <div className="flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0b1120] px-3 py-4 text-xs text-slate-400">
             <Loader2 className="h-4 w-4 animate-spin text-cyan-400" />
-            <span>Loading MedMNIST demo presets from /api/presets...</span>
+            <span>Loading demo presets from /api/presets...</span>
           </div>
         ) : presetsError ? (
           <div className="rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-xs text-amber-200">
             <div className="flex items-start justify-between gap-2">
               <div className="space-y-1">
-                <p className="font-medium text-amber-300">Presets Unavailable (Backend Offline)</p>
+                <p className="font-medium text-amber-300">Presets Unavailable</p>
                 <p className="text-amber-200/80">
-                  {presetsError} You can still drop a local scan below and retry once FastAPI
-                  is running.
+                  {presetsError} You can still drop a local scan below and retry once the API is
+                  ready.
                 </p>
               </div>
               <button
@@ -190,6 +257,18 @@ export function ControlPanel({
               </button>
             </div>
           </div>
+        ) : presets.length === 0 ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0b1120] px-3 py-3 text-xs text-slate-400">
+            <span>No demo presets found. Upload a local scan below.</span>
+            <button
+              type="button"
+              onClick={onRetryPresets}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300 hover:border-cyan-500/40 hover:text-cyan-200"
+            >
+              <RefreshCw className="h-3 w-3" />
+              Reload
+            </button>
+          </div>
         ) : (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
             {presets.map((preset) => {
@@ -200,7 +279,10 @@ export function ControlPanel({
                   key={preset.id}
                   type="button"
                   disabled={isRunning}
-                  onClick={() => onSelectPreset(preset)}
+                  onClick={() => {
+                    setFileValidationError(null);
+                    onSelectPreset(preset);
+                  }}
                   className={`group flex items-center gap-3 rounded-xl border p-2.5 text-left transition ${
                     isSelected
                       ? "border-cyan-400/70 bg-cyan-500/10 shadow-sm shadow-cyan-950/50"
@@ -252,7 +334,10 @@ export function ControlPanel({
             <button
               type="button"
               disabled={isRunning}
-              onClick={onClearUpload}
+              onClick={() => {
+                setFileValidationError(null);
+                onClearUpload();
+              }}
               className="inline-flex items-center gap-1 text-[11px] font-medium text-rose-300 hover:text-rose-200 disabled:opacity-50"
             >
               <X className="h-3 w-3" />
@@ -272,27 +357,42 @@ export function ControlPanel({
           }}
         />
 
-        {uploadedFile && uploadedPreviewUrl ? (
-          <div className="flex items-center gap-3 rounded-xl border border-emerald-500/40 bg-emerald-950/20 p-2.5">
-            <img
-              src={uploadedPreviewUrl}
-              alt="Uploaded medical scan preview"
-              className="h-14 w-14 shrink-0 rounded-lg border border-emerald-500/30 bg-black object-cover"
-            />
+        {uploadedFile ? (
+          <div
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className={`flex items-center gap-3 rounded-xl border p-2.5 transition ${
+              isDragging
+                ? "border-cyan-400 bg-cyan-500/10"
+                : "border-emerald-500/40 bg-emerald-950/20"
+            }`}
+          >
+            {uploadedPreviewUrl ? (
+              <img
+                src={uploadedPreviewUrl}
+                alt="Uploaded medical scan preview"
+                className="h-14 w-14 shrink-0 rounded-lg border border-emerald-500/30 bg-black object-cover"
+              />
+            ) : (
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-emerald-500/30 bg-black">
+                <FileImage className="h-5 w-5 text-emerald-400/70" />
+              </div>
+            )}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
                 <FileImage className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
                 <span className="truncate">{uploadedFile.name}</span>
               </div>
               <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                {(uploadedFile.size / 1024).toFixed(1)} KB &bull; Normalized to 224&times;224 RGB
+                {(uploadedFile.size / 1024).toFixed(1)} KiB &bull; Normalized to 224&times;224 RGB
               </p>
             </div>
             <button
               type="button"
               disabled={isRunning}
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-300 hover:border-cyan-500/50 hover:text-cyan-200"
+              className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] text-slate-300 hover:border-cyan-500/50 hover:text-cyan-200 disabled:opacity-50"
             >
               Replace
             </button>
@@ -301,6 +401,7 @@ export function ControlPanel({
           <div
             role="button"
             tabIndex={0}
+            aria-label="Upload custom medical scan"
             onClick={() => !isRunning && fileInputRef.current?.click()}
             onKeyDown={(e) => {
               if ((e.key === "Enter" || e.key === " ") && !isRunning) {
@@ -308,11 +409,8 @@ export function ControlPanel({
                 fileInputRef.current?.click();
               }
             }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              if (!isRunning) setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-4 text-center transition ${
               isDragging
@@ -325,13 +423,15 @@ export function ControlPanel({
               Drop scan image here or <span className="text-cyan-400">browse file</span>
             </p>
             <p className="mt-0.5 text-[11px] text-slate-500">
-              PNG, JPEG, BMP, WEBP, TIFF &bull; Max 15 MB
+              PNG, JPEG, BMP, WEBP, TIFF &bull; Max 15 MiB
             </p>
           </div>
         )}
 
         {fileValidationError && (
-          <p className="mt-1.5 text-xs text-rose-400">{fileValidationError}</p>
+          <p role="alert" className="mt-1.5 text-xs text-rose-400">
+            {fileValidationError}
+          </p>
         )}
       </section>
 
@@ -347,12 +447,13 @@ export function ControlPanel({
           <label className="relative inline-flex cursor-pointer items-center">
             <input
               type="checkbox"
+              aria-label="Enable synthetic noise injection"
               className="peer sr-only"
               disabled={isRunning}
               checked={applySyntheticNoise}
               onChange={(e) => onApplySyntheticNoiseChange(e.target.checked)}
             />
-            <div className="h-5 w-9 rounded-full bg-slate-700 transition peer-checked:bg-cyan-500 peer-disabled:opacity-50 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-4" />
+            <div className="h-5 w-9 rounded-full bg-slate-700 transition peer-checked:bg-cyan-500 peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-400/70 peer-disabled:opacity-50 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-4" />
           </label>
         </div>
 
@@ -379,7 +480,7 @@ export function ControlPanel({
             <span>0.50 (Moderate)</span>
             <span>1.00 (Severe)</span>
           </div>
-          {!applySyntheticNoise || noiseLevel === 0 ? (
+          {!effectiveNoiseActive ? (
             <p className="mt-2 text-[11px] text-slate-400">
               Ground-truth PSNR/SSIM will be omitted because no synthetic degradation is
               added; I-JEPA still restores the raw scan.
@@ -393,7 +494,9 @@ export function ControlPanel({
         <div className="flex items-start justify-between gap-3">
           <div>
             <span className="block text-xs font-semibold text-slate-200">
-              Compare Noisy vs Enhanced Report
+              {effectiveNoiseActive
+                ? "Compare Noisy vs Enhanced Report"
+                : "Compare Raw vs Enhanced Report"}
             </span>
             <span className="text-[11px] text-slate-400">
               Runs MedGemma 2 on both inputs + generates delta summary
@@ -402,12 +505,13 @@ export function ControlPanel({
           <label className="relative mt-0.5 inline-flex shrink-0 cursor-pointer items-center">
             <input
               type="checkbox"
+              aria-label="Compare baseline vs enhanced report"
               className="peer sr-only"
               disabled={isRunning}
               checked={compareNoisy}
               onChange={(e) => onCompareNoisyChange(e.target.checked)}
             />
-            <div className="h-5 w-9 rounded-full bg-slate-700 transition peer-checked:bg-emerald-500 peer-disabled:opacity-50 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-4" />
+            <div className="h-5 w-9 rounded-full bg-slate-700 transition peer-checked:bg-emerald-500 peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-400/70 peer-disabled:opacity-50 after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all peer-checked:after:translate-x-4" />
           </label>
         </div>
 
@@ -481,9 +585,9 @@ export function ControlPanel({
             <div className="mb-2 flex items-center justify-between">
               <span className="flex items-center gap-1.5 font-semibold text-cyan-200">
                 <Sparkles className="h-3.5 w-3.5 text-cyan-400" />
-                Sequential 8 GB VRAM Execution
+                Sequential Pipeline Execution
               </span>
-              <span className="font-mono text-cyan-300">{elapsedSeconds}s</span>
+              <ElapsedTimer isRunning={isRunning} />
             </div>
             <div className="space-y-1.5 text-[11px]">
               <div className="flex items-center gap-2">
@@ -499,7 +603,9 @@ export function ControlPanel({
                       : "font-medium text-cyan-100"
                   }
                 >
-                  Stage 1: I-JEPA Restoring &amp; Unloading GPU...
+                  {activeStage === "stage2_medgemma"
+                    ? "Stage 1: I-JEPA Restored & GPU Unloaded"
+                    : "Stage 1: I-JEPA Restoring & Unloading GPU..."}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -535,4 +641,4 @@ export function ControlPanel({
       </div>
     </aside>
   );
-}
+});

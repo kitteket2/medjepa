@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Clock, Cpu, Gauge, Layers } from "lucide-react";
 import type { AnalyzeMetrics, AnalyzeTimings, VramTelemetry } from "../types/api";
 
@@ -10,6 +11,7 @@ interface MetricsPanelProps {
 }
 
 function formatMs(ms: number): string {
+  if (!Number.isFinite(ms)) return "N/A";
   if (ms >= 1000) {
     return `${(ms / 1000).toFixed(2)} s`;
   }
@@ -17,17 +19,17 @@ function formatMs(ms: number): string {
 }
 
 function formatSigned(val: number | null, digits: number, suffix = ""): string {
-  if (val === null || Number.isNaN(val)) return "N/A";
+  if (val === null || !Number.isFinite(val)) return "N/A";
   const prefix = val >= 0 ? "+" : "";
   return `${prefix}${val.toFixed(digits)}${suffix}`;
 }
 
-export function MetricsPanel({
+export const MetricsPanel = memo(function MetricsPanel({
   metrics,
   timings,
   vramTelemetry,
   noiseApplied,
-  vramTotalMb = 8192,
+  vramTotalMb = null,
 }: MetricsPanelProps) {
   if (!metrics || !timings || !vramTelemetry) {
     return (
@@ -39,7 +41,7 @@ export function MetricsPanel({
           </h2>
         </div>
         <p className="mt-2 text-xs text-slate-400">
-          PSNR, SSIM, Laplacian sharpness, per-stage latencies, and GPU VRAM peaks across the
+          PSNR, SSIM, Laplacian edge energy, per-stage latencies, and GPU VRAM peaks across the
           I-JEPA &rarr; unload &rarr; MedGemma 2 sequence will appear here after execution.
         </p>
       </section>
@@ -65,11 +67,26 @@ export function MetricsPanel({
   const numericVramValues = vramSteps
     .map((s) => s.value)
     .filter((v): v is number => v !== null && Number.isFinite(v));
-  const maxObservedVramMb = numericVramValues.length > 0 ? Math.max(...numericVramValues) : 0;
-  const safeCapMb =
-    vramTotalMb !== null && vramTotalMb !== undefined && vramTotalMb > 0
-      ? Math.max(vramTotalMb, maxObservedVramMb)
-      : Math.max(8192, maxObservedVramMb);
+  const hasAnyVramTelemetry = numericVramValues.length > 0;
+  const maxObservedVramMb = hasAnyVramTelemetry ? Math.max(...numericVramValues) : 0;
+  const hasKnownTotalVram =
+    vramTotalMb !== null &&
+    vramTotalMb !== undefined &&
+    Number.isFinite(vramTotalMb) &&
+    vramTotalMb > 0;
+
+  // Normalize bar widths against total reported GPU VRAM (or peak observed value when
+  // total VRAM is unavailable), ensuring peaks never overflow 100% even if driver
+  // telemetry spikes slightly above reported capacity.
+  const safeCapMb = hasKnownTotalVram
+    ? Math.max(vramTotalMb, maxObservedVramMb)
+    : Math.max(1, maxObservedVramMb);
+
+  const vramCapLabel = !hasAnyVramTelemetry
+    ? "CPU Mode (No GPU)"
+    : hasKnownTotalVram
+      ? `Cap ${safeCapMb.toFixed(0)} MiB`
+      : `Peak ${maxObservedVramMb.toFixed(0)} MiB`;
 
   const psnrPositive = (metrics.psnr_gain_db ?? 0) >= 0;
   const ssimPositive = (metrics.ssim_gain ?? 0) >= 0;
@@ -80,7 +97,7 @@ export function MetricsPanel({
         <div className="flex items-center gap-2">
           <Gauge className="h-4 w-4 text-cyan-400" />
           <h2 className="text-sm font-semibold text-slate-100">
-            Restoration Metrics &amp; 8 GB VRAM Telemetry
+            Restoration Metrics &amp; VRAM Telemetry
           </h2>
         </div>
         <span className="font-mono text-xs text-slate-400">
@@ -178,7 +195,7 @@ export function MetricsPanel({
           )}
         </div>
 
-        {/* Laplacian Sharpness */}
+        {/* Laplacian Edge Energy */}
         <div className="rounded-xl border border-slate-800 bg-[#0b1120] p-3.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-400">Laplacian Var</span>
@@ -248,17 +265,24 @@ export function MetricsPanel({
               <span>VRAM Handover Telemetry</span>
             </div>
             <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-400">
-              <Layers className="h-3 w-3" /> Cap {safeCapMb.toFixed(0)} MiB
+              <Layers className="h-3 w-3" /> {vramCapLabel}
             </span>
           </div>
           <div className="space-y-1.5">
             {vramSteps.map((step) => {
               const hasValue = step.value !== null && Number.isFinite(step.value);
-              const pct = hasValue
-                ? Math.max(2, Math.min(100, ((step.value as number) / safeCapMb) * 100))
-                : 0;
+              const rawPct = hasValue ? ((step.value as number) / safeCapMb) * 100 : 0;
+              // Keep 0 MiB at 0% width while giving strictly positive non-zero values a
+              // 2% minimum visual sliver so small baseline allocations remain legible.
+              const pct =
+                !hasValue || (step.value as number) <= 0
+                  ? 0
+                  : Math.max(2, Math.min(100, rawPct));
               return (
-                <div key={step.label} className="grid grid-cols-[105px_1fr_68px] items-center gap-2 text-[11px]">
+                <div
+                  key={step.label}
+                  className="grid grid-cols-[105px_1fr_76px] items-center gap-2 text-[11px]"
+                >
                   <span className="truncate text-slate-400">{step.label}</span>
                   <div className="h-2 overflow-hidden rounded-full bg-slate-800">
                     <div
@@ -277,4 +301,4 @@ export function MetricsPanel({
       </div>
     </section>
   );
-}
+});

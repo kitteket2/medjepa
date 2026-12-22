@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from typing import Any
 
@@ -10,20 +11,42 @@ from backend.schemas import ClinicalReport, Modality
 
 _MODALITY_LABELS: dict[Modality, str] = {
     "mri": "MRI (Magnetic Resonance Imaging)",
-    "xray": "Chest X-Ray (Radiograph)",
+    "xray": "X-Ray (Radiograph)",
     "ct": "CT (Computed Tomography)",
 }
 
+# Match closed reasoning/thought blocks emitted by Gemma 4 / MedGemma (`<|channel>thought...<channel|>`)
+# as well as standard `<thought>` / `<think>` tags.
 _THOUGHT_BLOCK_RE = re.compile(
     r"(?:<\|channel>\s*thought.*?<channel\|>|<thought>.*?</thought>|<think>.*?</think>)",
     re.DOTALL | re.IGNORECASE,
 )
+# Match truncated/unclosed thought blocks when generation hits max_tokens mid-reasoning.
 _UNCLOSED_THOUGHT_RE = re.compile(
     r"(?:<\|channel>\s*thought.*$|<thought>.*$|<think>.*$)",
     re.DOTALL | re.IGNORECASE,
 )
-_CODE_FENCE_RE = re.compile(r"```(?:json)?\s*(.*?)\s*```", re.DOTALL | re.IGNORECASE)
+# Only unwrap a code fence when it encloses the entire cleaned response so inline
+# backtick blocks inside valid JSON strings or prose summaries are never destroyed.
+_OUTER_CODE_FENCE_RE = re.compile(
+    r"^\s*```(?:[a-zA-Z0-9_-]+)?\s*\n?(.*?)\s*```\s*$",
+    re.DOTALL,
+)
 _TRAILING_COMMA_RE = re.compile(r",\s*([}\]])")
+# Strip leading bullet markers (`- `, `* `, `• `) or list numbering (`1. `, `2) `) without
+# corrupting numeric clinical measurements such as `2.5 cm opacity` or `3 mm nodule`.
+_BULLET_PREFIX_RE = re.compile(r"^\s*(?:[-*•]+|\d+[.)])\s+")
+
+_CLINICAL_REPORT_KEYS: frozenset[str] = frozenset(
+    {
+        "summary",
+        "findings",
+        "image_quality_assessment",
+        "anatomical_observations",
+        "recommended_follow_up",
+        "confidence_note",
+    }
+)
 
 
 def build_single_image_messages(
@@ -120,12 +143,12 @@ def build_comparison_messages(
 
 
 def strip_thought_and_fences(text: str) -> str:
-    """Remove Gemma/MedGemma thinking tokens and markdown code fences."""
+    """Remove Gemma/MedGemma thinking tokens and an enclosing markdown code fence."""
     cleaned = _THOUGHT_BLOCK_RE.sub("", text)
     cleaned = _UNCLOSED_THOUGHT_RE.sub("", cleaned)
     cleaned = cleaned.strip()
 
-    fence_match = _CODE_FENCE_RE.search(cleaned)
+    fence_match = _OUTER_CODE_FENCE_RE.match(cleaned)
     if fence_match:
         inner = fence_match.group(1).strip()
         if inner:
@@ -134,7 +157,11 @@ def strip_thought_and_fences(text: str) -> str:
 
 
 def _iter_outermost_json_objects(text: str) -> list[str]:
-    """Extract all balanced top-level `{...}` candidate substrings in order."""
+    """Extract all balanced top-level `{...}` candidate substrings in source order.
+
+    Tracks JSON string/escape state so braces inside string literals do not skew
+    depth counting; recovers via `pos = start + 1` if an earlier `{` is unbalanced.
+    """
     candidates: list[str] = []
     pos = 0
     length = len(text)
@@ -174,86 +201,107 @@ def _iter_outermost_json_objects(text: str) -> list[str]:
             candidates.append(text[start : matched_end + 1])
             pos = matched_end + 1
         else:
+            # Unbalanced opening brace (e.g. prose or truncated prefix); advance past it.
             pos = start + 1
 
     return candidates
 
 
-def _extract_outermost_json_object(text: str) -> str | None:
-    """Extract the first balanced outermost `{...}` JSON object substring."""
-    candidates = _iter_outermost_json_objects(text)
-    return candidates[0] if candidates else None
-
-
 def _coerce_str(value: Any, default: str) -> str:
-    if isinstance(value, str) and value.strip():
-        return value.strip()
+    """Coerce flexible LLM JSON field values (str, number, list, dict) to a clean string."""
+    if value is None or isinstance(value, bool):
+        return default
+    if isinstance(value, str):
+        stripped = value.strip()
+        return stripped if stripped else default
     if isinstance(value, (int, float)):
+        if isinstance(value, float) and not math.isfinite(value):
+            return default
         return str(value)
+    if isinstance(value, dict):
+        pairs: list[str] = []
+        for raw_k, raw_v in value.items():
+            val_str = _coerce_str(raw_v, "")
+            if not val_str:
+                continue
+            key_str = str(raw_k).replace("_", " ").strip()
+            pairs.append(f"{key_str}: {val_str}" if key_str else val_str)
+        return "; ".join(pairs) if pairs else default
     if isinstance(value, list):
-        parts = [str(x).strip() for x in value if str(x).strip()]
-        if parts:
-            return "; ".join(parts)
+        parts = [_coerce_str(item, "") for item in value]
+        non_empty = [part for part in parts if part]
+        if non_empty:
+            return "; ".join(non_empty)
     return default
 
 
 def _coerce_findings(value: Any, fallback_summary: str) -> list[str]:
+    """Normalize structured findings from JSON lists or bulleted prose without corrupting numbers."""
     if isinstance(value, list):
-        items = [str(item).strip() for item in value if str(item).strip()]
-        if items:
-            return items
+        items = [_coerce_str(item, "") for item in value]
+        clean_items = [item for item in items if item]
+        if clean_items:
+            return clean_items
+    elif isinstance(value, dict):
+        coerced = _coerce_str(value, "")
+        if coerced:
+            return [coerced]
     elif isinstance(value, str) and value.strip():
-        lines = [
-            line.lstrip("-*•0123456789. ").strip()
+        items = [
+            _BULLET_PREFIX_RE.sub("", line).strip()
             for line in value.splitlines()
             if line.strip()
         ]
-        items = [line for line in lines if line]
-        if items:
-            return items
+        clean_items = [item for item in items if item]
+        if clean_items:
+            return clean_items
     if fallback_summary:
         return [fallback_summary]
     return ["No discrete structured findings parsed; inspect raw_text."]
 
 
 def parse_clinical_report(raw_text: str) -> ClinicalReport:
-    """Parse MedGemma response into ClinicalReport with resilient prose fallback."""
+    """Parse MedGemma response into ClinicalReport with schema-scored JSON extraction and prose fallback."""
     cleaned = strip_thought_and_fences(raw_text or "")
     json_candidates = _iter_outermost_json_objects(cleaned)
 
-    parsed: dict[str, Any] | None = None
+    # Prefer the JSON object matching the most ClinicalReport schema keys so an unrelated
+    # preamble snippet like `{"version": 1}` never eclipses the real report object.
+    best_parsed: dict[str, Any] | None = None
+    best_score = 0
     for json_candidate in json_candidates:
         for attempt in (json_candidate, _TRAILING_COMMA_RE.sub(r"\1", json_candidate)):
             try:
                 obj = json.loads(attempt)
-                if isinstance(obj, dict):
-                    parsed = obj
-                    break
             except json.JSONDecodeError:
                 continue
-        if parsed is not None:
-            break
+            if isinstance(obj, dict):
+                score = sum(1 for k in obj if k in _CLINICAL_REPORT_KEYS)
+                if score > best_score:
+                    best_parsed = obj
+                    best_score = score
+                break
 
-    if parsed is not None:
+    if best_parsed is not None:
         summary = _coerce_str(
-            parsed.get("summary"),
+            best_parsed.get("summary"),
             "Structured visual assessment completed for research review.",
         )
-        findings = _coerce_findings(parsed.get("findings"), summary)
+        findings = _coerce_findings(best_parsed.get("findings"), summary)
         quality = _coerce_str(
-            parsed.get("image_quality_assessment"),
+            best_parsed.get("image_quality_assessment"),
             "Image quality evaluated within 224x224 prototype constraints.",
         )
         anatomy = _coerce_str(
-            parsed.get("anatomical_observations"),
+            best_parsed.get("anatomical_observations"),
             "Visible anatomical structures reviewed; refer to summary and findings.",
         )
         follow_up = _coerce_str(
-            parsed.get("recommended_follow_up"),
+            best_parsed.get("recommended_follow_up"),
             "For research and educational demonstration only; correlate with diagnostic-grade imaging.",
         )
         confidence = _coerce_str(
-            parsed.get("confidence_note"),
+            best_parsed.get("confidence_note"),
             "Generated by local MedGemma prototype at 224x224 resolution; not for clinical diagnosis.",
         )
         return ClinicalReport(

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import io
 import json
 import math
 import os
@@ -12,7 +11,7 @@ import signal
 import socket
 import subprocess
 import sys
-import time
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -34,7 +33,7 @@ from backend.orchestrator import (
 )
 from backend.presets import PresetStore
 from backend.prompts import parse_clinical_report
-from backend.schemas import AnalyzeResponse, HealthResponse, PresetsResponse
+from backend.schemas import HealthResponse
 from ml.noise import apply_medical_noise
 from tests.conftest import image_to_bytes, make_dummy_report
 
@@ -155,6 +154,9 @@ def test_noise_generator_boundary_values_and_non_contiguous_slices() -> None:
     t64 = torch.full((3, 32, 32), 0.5, dtype=torch.float64)
     out_t64, _ = apply_medical_noise(t64, "xray", 0.3, rng=5)
     assert out_t64.dtype == torch.float32
+    a64 = np.full((32, 32, 3), 0.5, dtype=np.float64)
+    out_a64, _ = apply_medical_noise(a64, "xray", 0.3, rng=5)
+    assert out_a64.dtype == np.float32
 
     # Tiny 1x1 image with CT motion blur must not crash on reflect padding
     tiny = np.full((1, 1, 3), 0.5, dtype=np.float32)
@@ -175,39 +177,66 @@ def test_noise_generator_rejects_nan_noise_level() -> None:
 # ---------------------------------------------------------------------------
 
 
-class _SlowEnhancer:
-    def __init__(self, ckpt: str) -> None:
+class _GatedEnhancer:
+    """Enhancer stub that optionally blocks on threading.Events for deterministic stage probes."""
+
+    def __init__(
+        self,
+        ckpt: str,
+        *,
+        entered_stage1: threading.Event | None = None,
+        release_stage1: threading.Event | None = None,
+    ) -> None:
         self.ckpt = ckpt
+        self._entered = entered_stage1
+        self._release = release_stage1
 
     def load(self, device: str = "cuda") -> None:
-        time.sleep(0.12)
+        _ = device
+        if self._entered is not None:
+            self._entered.set()
+        if self._release is not None:
+            self._release.wait(timeout=5.0)
 
     def enhance(self, image: Image.Image, modality: str = "xray") -> Image.Image:
-        time.sleep(0.12)
+        _ = modality
         return image.convert("RGB")
 
     def unload(self) -> None:
-        time.sleep(0.05)
+        return None
 
 
-class _SlowLlamaClient(LlamaServerClient):
-    def __init__(self, settings: Settings) -> None:
-        super().__init__(settings)
+class _GatedLlamaClient(LlamaServerClient):
+    """LlamaServerClient stub supporting zero-delay runs or asyncio.Event stage gates."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        entered_stage2: asyncio.Event | None = None,
+        release_stage2: asyncio.Event | None = None,
+    ) -> None:
+        super().__init__(settings, stop_timeout_s=0.3)
         self._running = False
+        self._entered = entered_stage2
+        self._release = release_stage2
 
     @property
     def is_running(self) -> bool:
         return self._running
 
     async def start(self, mmproj_offload: bool | None = None) -> float:
+        _ = mmproj_offload
         self._running = True
-        await asyncio.sleep(0.12)
-        return 120.0
+        if self._entered is not None:
+            self._entered.set()
+        if self._release is not None:
+            await asyncio.wait_for(self._release.wait(), timeout=5.0)
+        return 5.0
 
     async def stop(self) -> float:
         self._running = False
-        await asyncio.sleep(0.05)
-        return 50.0
+        return 1.0
 
     async def analyze_single_image(
         self,
@@ -217,21 +246,42 @@ class _SlowLlamaClient(LlamaServerClient):
         scan_variant: str,
         clinical_context: str = "",
     ):
-        await asyncio.sleep(0.12)
+        _ = (image_data_url, modality, clinical_context)
         return make_dummy_report(scan_variant)
 
     async def compare_reports(self, **kwargs) -> str:
-        await asyncio.sleep(0.04)
+        _ = kwargs
         return "Comparison delta."
+
+
+async def _wait_pid_gone(pid: int, timeout_s: float = 1.5) -> None:
+    """Poll os.kill(pid, 0) until ProcessLookupError (avoids Linux zombie-reap race)."""
+    deadline = asyncio.get_running_loop().time() + timeout_s
+    while asyncio.get_running_loop().time() < deadline:
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        await asyncio.sleep(0.02)
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
 
 
 @pytest.mark.asyncio
 async def test_concurrent_analyze_with_health_stage_visibility(temp_backend_env: dict[str, Any]) -> None:
+    """Deterministically observe stage1_ijepa, stage2_medgemma, and idle via /api/health using events."""
     settings: Settings = temp_backend_env["settings"]
-    llama = _SlowLlamaClient(settings)
+    entered_s1 = threading.Event()
+    release_s1 = threading.Event()
+    entered_s2 = asyncio.Event()
+    release_s2 = asyncio.Event()
+
+    llama = _GatedLlamaClient(settings, entered_stage2=entered_s2, release_stage2=release_s2)
     orch = VRAMOrchestrator(
         settings,
-        enhancer_factory=lambda ckpt: _SlowEnhancer(ckpt),
+        enhancer_factory=lambda ckpt: _GatedEnhancer(
+            ckpt, entered_stage1=entered_s1, release_stage1=release_s1
+        ),
         llama_client=llama,
         vram_query_fn=lambda: {
             "gpu_available": False,
@@ -249,19 +299,28 @@ async def test_concurrent_analyze_with_health_stage_visibility(temp_backend_env:
 
     observed_stages: list[str] = []
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-        async def poll_health() -> None:
-            for _ in range(30):
-                r = await client.get("/api/health")
-                assert r.status_code == 200
-                observed_stages.append(r.json()["active_stage"])
-                await asyncio.sleep(0.04)
-
-        poller = asyncio.create_task(poll_health())
-        r1, r2 = await asyncio.gather(
-            client.post("/api/analyze", data={"preset_id": "xray_sample_1", "compare_noisy": "false"}),
-            client.post("/api/analyze", data={"preset_id": "mri_sample_1", "compare_noisy": "false"}),
+        req1 = asyncio.create_task(
+            client.post("/api/analyze", data={"preset_id": "xray_sample_1", "compare_noisy": "false"})
         )
-        await poller
+        req2 = asyncio.create_task(
+            client.post("/api/analyze", data={"preset_id": "mri_sample_1", "compare_noisy": "false"})
+        )
+
+        # Wait deterministically for Stage 1, sample /api/health, then release Stage 1
+        assert await asyncio.to_thread(entered_s1.wait, 5.0)
+        r_s1 = await client.get("/api/health")
+        assert r_s1.status_code == 200
+        observed_stages.append(r_s1.json()["active_stage"])
+        release_s1.set()
+
+        # Wait deterministically for Stage 2, sample /api/health, then release Stage 2
+        await asyncio.wait_for(entered_s2.wait(), timeout=5.0)
+        r_s2 = await client.get("/api/health")
+        assert r_s2.status_code == 200
+        observed_stages.append(r_s2.json()["active_stage"])
+        release_s2.set()
+
+        r1, r2 = await asyncio.gather(req1, req2)
 
         assert r1.status_code == 200
         assert r2.status_code == 200
@@ -272,11 +331,12 @@ async def test_concurrent_analyze_with_health_stage_visibility(temp_backend_env:
 
 @pytest.mark.asyncio
 async def test_api_formdata_edge_cases(temp_backend_env: dict[str, Any], sample_png_bytes: bytes) -> None:
+    """Validate FormData edge cases with zero-delay stubs."""
     settings: Settings = temp_backend_env["settings"]
-    llama = _SlowLlamaClient(settings)
+    llama = _GatedLlamaClient(settings)
     orch = VRAMOrchestrator(
         settings,
-        enhancer_factory=lambda ckpt: _SlowEnhancer(ckpt),
+        enhancer_factory=lambda ckpt: _GatedEnhancer(ckpt),
         llama_client=llama,
         vram_query_fn=lambda: {"gpu_available": True, "vram_used_mb": 900.0},
     )
@@ -370,16 +430,20 @@ def test_prompts_parse_recovers_json_after_braces_in_prose() -> None:
 
 @pytest.mark.asyncio
 async def test_llama_client_sigterm_to_sigkill_reaping_and_oom_retry(tmp_path: Path) -> None:
+    """Verify SIGTERM->SIGKILL process-group reaping and OOM vs non-OOM retry behavior."""
     # 1. Subprocess ignoring SIGTERM + spawning child ignoring SIGTERM -> must escalate to SIGKILL & reap
     stub_hang = tmp_path / "hang_srv.py"
     child_pid_file = tmp_path / "child.pid"
+    child_pid_tmp = tmp_path / "child.pid.tmp"
     stub_hang.write_text(
         f"""
-import signal, subprocess, sys, time
+import os, signal, subprocess, sys, time
 signal.signal(signal.SIGTERM, signal.SIG_IGN)
 if "--child" not in sys.argv:
     c = subprocess.Popen([sys.executable, __file__, "--child"])
-    open({str(child_pid_file)!r}, "w").write(str(c.pid))
+    with open({str(child_pid_tmp)!r}, "w", encoding="utf-8") as fh:
+        fh.write(str(c.pid))
+    os.replace({str(child_pid_tmp)!r}, {str(child_pid_file)!r})
 while True:
     time.sleep(0.5)
 """,
@@ -387,7 +451,7 @@ while True:
     )
 
     settings = Settings(root_dir=tmp_path, llama_server_bin=sys.executable)
-    client = LlamaServerClient(settings)
+    client = LlamaServerClient(settings, stop_timeout_s=0.3)
     client._proc = await asyncio.create_subprocess_exec(
         sys.executable,
         str(stub_hang),
@@ -397,18 +461,25 @@ while True:
     )
     client._log_task = asyncio.create_task(client._drain_logs(client._proc.stdout))
     parent_pid = client._proc.pid
-    for _ in range(40):
-        if child_pid_file.exists():
-            break
-        await asyncio.sleep(0.05)
-    child_pid = int(child_pid_file.read_text().strip())
+    child_pid: int | None = None
+    try:
+        for _ in range(100):
+            if child_pid_file.exists():
+                break
+            await asyncio.sleep(0.02)
+        assert child_pid_file.exists(), "Timed out waiting for child_pid_file"
+        child_pid = int(child_pid_file.read_text(encoding="utf-8").strip())
 
-    await client.stop()
-    await asyncio.sleep(0.05)
-
-    for pid in (parent_pid, child_pid):
-        with pytest.raises(ProcessLookupError):
-            os.kill(pid, 0)
+        await client.stop()
+        await _wait_pid_gone(parent_pid)
+        await _wait_pid_gone(child_pid)
+    finally:
+        for pid in (parent_pid, child_pid):
+            if pid is not None:
+                try:
+                    os.killpg(os.getpgid(pid), signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
 
     # 2. Real subprocess OOM vs non-OOM retry behavior
     model_path = tmp_path / "m.gguf"
@@ -469,7 +540,7 @@ http.server.HTTPServer(("127.0.0.1", port), Handler).serve_forever()
         medgemma_mmproj_offload=True,
         llama_startup_timeout_s=5.0,
     )
-    c1 = LlamaServerClient(s1)
+    c1 = LlamaServerClient(s1, stop_timeout_s=0.3)
     c1_calls: list[bool] = []
     c1.build_command = lambda mmproj_offload: (  # type: ignore[method-assign]
         c1_calls.append(mmproj_offload)
@@ -500,7 +571,7 @@ http.server.HTTPServer(("127.0.0.1", port), Handler).serve_forever()
         medgemma_mmproj_offload=True,
         llama_startup_timeout_s=5.0,
     )
-    c2 = LlamaServerClient(s2)
+    c2 = LlamaServerClient(s2, stop_timeout_s=0.3)
     c2_calls: list[bool] = []
     c2.build_command = lambda mmproj_offload: (  # type: ignore[method-assign]
         c2_calls.append(mmproj_offload)
@@ -545,7 +616,7 @@ async def test_llama_client_start_cancellation_cleans_up_subprocess(tmp_path: Pa
         medgemma_mmproj_path=str(mmproj_path),
         llama_startup_timeout_s=30.0,
     )
-    client = LlamaServerClient(settings)
+    client = LlamaServerClient(settings, stop_timeout_s=0.3)
     client.build_command = lambda mmproj_offload: [sys.executable, str(stub_sleep)]  # type: ignore[method-assign]
 
     task = asyncio.create_task(client.start())
@@ -563,6 +634,7 @@ async def test_llama_client_start_cancellation_cleans_up_subprocess(tmp_path: Pa
 
     try:
         assert not client.is_running, "LlamaServerClient.start() leaked running subprocess on CancelledError"
+        await _wait_pid_gone(pid)
     finally:
         if pid is not None:
             try:
@@ -625,7 +697,7 @@ try {{
 }}
 
 try {{
-  renderToStaticMarkup(
+  const metricsHtml = renderToStaticMarkup(
     React.createElement(MetricsPanel, {{
       metrics: {{
         psnr_noisy_db: 20.1,
@@ -649,9 +721,15 @@ try {{
         after_stage2_unload_mb: null
       }} as any,
       noiseApplied: true,
-      vramTotalMb: 8192
+      vramTotalMb: null
     }})
   );
+  if (!metricsHtml.includes("N/A")) {{
+    errors.push("MetricsPanel did not render N/A for null VRAM telemetry");
+  }}
+  if (metricsHtml.includes("NaN") || metricsHtml.includes("Infinity")) {{
+    errors.push("MetricsPanel rendered NaN/Infinity for null VRAM telemetry");
+  }}
 }} catch (err: any) {{
   errors.push("MetricsPanel crashed: " + err.name + ": " + err.message);
 }}

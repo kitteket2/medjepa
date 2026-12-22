@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useEffect, useState } from "react";
 import {
   CheckCircle2,
   ClipboardList,
@@ -14,6 +14,7 @@ interface ClinicalReportViewProps {
   comparisonSummary: string | null;
   medgemmaModel: string | null;
   requestId: string | null;
+  noiseApplied: boolean;
 }
 
 type ReportTab = "enhanced" | "noisy" | "side_by_side";
@@ -50,7 +51,7 @@ function ReportCard({
           Clinical Summary
         </h4>
         <p className="mt-1 text-xs leading-relaxed text-slate-200 sm:text-sm">
-          {report.summary}
+          {report.summary || "Not reported."}
         </p>
       </div>
 
@@ -85,7 +86,7 @@ function ReportCard({
             Image Quality Assessment
           </h4>
           <p className="mt-1 text-xs leading-relaxed text-slate-300">
-            {report.image_quality_assessment}
+            {report.image_quality_assessment || "Not reported."}
           </p>
         </div>
 
@@ -94,7 +95,7 @@ function ReportCard({
             Anatomical Observations
           </h4>
           <p className="mt-1 text-xs leading-relaxed text-slate-300">
-            {report.anatomical_observations}
+            {report.anatomical_observations || "Not reported."}
           </p>
         </div>
       </div>
@@ -105,7 +106,7 @@ function ReportCard({
             Recommended Follow-Up
           </h4>
           <p className="mt-1 text-xs leading-relaxed text-slate-300">
-            {report.recommended_follow_up}
+            {report.recommended_follow_up || "Not reported."}
           </p>
         </div>
 
@@ -114,7 +115,7 @@ function ReportCard({
             Confidence Note
           </h4>
           <p className="mt-1 text-xs leading-relaxed text-slate-300">
-            {report.confidence_note}
+            {report.confidence_note || "Not reported."}
           </p>
         </div>
       </div>
@@ -133,17 +134,25 @@ function ReportCard({
   );
 }
 
-export function ClinicalReportView({
+export const ClinicalReportView = memo(function ClinicalReportView({
   reportEnhanced,
   reportNoisy,
   comparisonSummary,
   medgemmaModel,
   requestId,
+  noiseApplied,
 }: ClinicalReportViewProps) {
   const [activeTab, setActiveTab] = useState<ReportTab>("enhanced");
 
+  useEffect(() => {
+    setActiveTab("enhanced");
+  }, [requestId]);
+
   const effectiveTab: ReportTab =
     reportNoisy === null ? "enhanced" : activeTab;
+
+  const baselineLabel = noiseApplied ? "Noisy Baseline Report" : "Original Input Report";
+  const cardKeyPrefix = requestId ?? "current";
 
   if (!reportEnhanced) {
     return (
@@ -193,9 +202,15 @@ export function ClinicalReportView({
         </div>
 
         {reportNoisy ? (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <div
+            role="tablist"
+            aria-label="Clinical report view"
+            className="flex flex-wrap items-center gap-1.5 text-xs"
+          >
             <button
               type="button"
+              role="tab"
+              aria-selected={effectiveTab === "enhanced"}
               onClick={() => setActiveTab("enhanced")}
               className={`rounded-lg border px-2.5 py-1.5 font-medium transition ${
                 effectiveTab === "enhanced"
@@ -207,6 +222,8 @@ export function ClinicalReportView({
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={effectiveTab === "noisy"}
               onClick={() => setActiveTab("noisy")}
               className={`rounded-lg border px-2.5 py-1.5 font-medium transition ${
                 effectiveTab === "noisy"
@@ -214,10 +231,12 @@ export function ClinicalReportView({
                   : "border-slate-800 bg-[#0b1120] text-slate-400 hover:text-slate-200"
               }`}
             >
-              Noisy Baseline Report
+              {baselineLabel}
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={effectiveTab === "side_by_side"}
               onClick={() => setActiveTab("side_by_side")}
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 font-medium transition ${
                 effectiveTab === "side_by_side"
@@ -231,7 +250,7 @@ export function ClinicalReportView({
           </div>
         ) : (
           <span className="rounded-lg border border-slate-800 bg-[#0b1120] px-2.5 py-1 text-[11px] text-slate-400">
-            Enhanced Scan Only (Noisy comparison disabled)
+            Enhanced Scan Only (Baseline comparison disabled)
           </span>
         )}
       </div>
@@ -249,16 +268,18 @@ export function ClinicalReportView({
         </div>
       )}
 
-      {/* Report Body */}
+      {/* Report Body — keyed by requestId + variant so <details> state never leaks across tabs or runs */}
       {effectiveTab === "side_by_side" && reportNoisy ? (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <ReportCard
-            title="Noisy Baseline Report"
+            key={`${cardKeyPrefix}-side-noisy`}
+            title={baselineLabel}
             badge="Before I-JEPA"
             accent="amber"
             report={reportNoisy}
           />
           <ReportCard
+            key={`${cardKeyPrefix}-side-enhanced`}
             title="Enhanced Scan Report"
             badge="After I-JEPA"
             accent="emerald"
@@ -267,13 +288,15 @@ export function ClinicalReportView({
         </div>
       ) : effectiveTab === "noisy" && reportNoisy ? (
         <ReportCard
-          title="Noisy Baseline Report"
+          key={`${cardKeyPrefix}-noisy`}
+          title={baselineLabel}
           badge="Before I-JEPA"
           accent="amber"
           report={reportNoisy}
         />
       ) : (
         <ReportCard
+          key={`${cardKeyPrefix}-enhanced`}
           title="Enhanced Scan Report"
           badge="After I-JEPA"
           accent="emerald"
@@ -282,4 +305,4 @@ export function ClinicalReportView({
       )}
     </section>
   );
-}
+});

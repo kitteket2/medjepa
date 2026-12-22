@@ -18,8 +18,8 @@
 
 Clinical scans acquired in low-dose, portable, or resource-constrained settings often suffer from modality-specific noise and motion artifacts, while patient-privacy rules (HIPAA/GDPR) prevent sending raw scans to external cloud APIs. **MedJEPA** runs completely offline on a single **8 GB VRAM consumer GPU**:
 
-1. **Stage 1 — Semantic Medical Restoration (`ml/enhancer.py`):** Fine-tuned `facebook/ijepa_vith14_1k` (`bfloat16` + LoRA `r=8, alpha=16` on ViT blocks `28..31`) + multi-scale `ResidualUNetDecoder` (`restored = clamp(noisy + residual)`), trained with `L1 + (1 - SSIM) + JEPA latent consistency loss` to suppress Rician (MRI), Poisson-Gaussian (X-Ray), and Poisson-Gaussian + motion blur (CT) noise while preserving anatomical edges.
-2. **Strict Sequential VRAM Handover (`backend/orchestrator.py`):** Serialized via `asyncio.Lock`. After Stage 1, I-JEPA is moved to CPU and freed (`gc.collect()` + `torch.cuda.empty_cache()` + `torch.cuda.ipc_collect()`) so Stage 1 and Stage 2 **never** share GPU memory simultaneously.
+1. **Stage 1 — Semantic Medical Restoration (`ml/enhancer.py`):** Fine-tuned `facebook/ijepa_vith14_1k` (`bfloat16` + LoRA `r=8, alpha=16` on ViT blocks `28..31`, merged at inference via `merge_and_unload()`) + multi-scale `ResidualUNetDecoder` (`restored = clamp(noisy + residual)`), trained with `L1 + 0.5 * (1 - SSIM) + 0.1 * JEPA latent consistency loss` (strict FP32 Wang et al. 2004 SSIM) on a **238,597-scan unified multi-source dataset** to suppress Rician (Brain MRI), Poisson-Gaussian (Chest X-Ray), and low-dose Poisson-Gaussian + motion blur (multi-plane CT) noise while preserving anatomical edges.
+2. **Strict Sequential VRAM Handover (`backend/orchestrator.py`):** Serialized via `asyncio.Lock` with shielded worker threads. After Stage 1, the I-JEPA model reference is dropped and freed (`gc.collect()` + `torch.cuda.synchronize()` + `torch.cuda.empty_cache()` + `torch.cuda.ipc_collect()`) so Stage 1 and Stage 2 **never** share GPU memory simultaneously.
 3. **Stage 2 — Local Clinical Vision Analysis (`backend/llama_client.py`):** Launches `llama-server` (`llama.cpp` CUDA) on demand with **MedGemma 2 E4B** (`Q4_K_M` + `mmproj`, `--reasoning off`), produces a structured clinical report, and optionally compares **Before (noisy)** vs **After (I-JEPA restored)** analyses before stopping the server to release VRAM.
 
 ```mermaid
@@ -99,12 +99,12 @@ LLAMA_SERVER_BIN=/path/to/llama-server
 
 ### Step 4: Download MedGemma Weights (~5.8 GB, No HF Token Needed)
 
-- **Stage 1 weights (`ml/checkpoints/ijepa_med_restorer.pt`, 23.44 MB)** are **already included** in this repository (and mirrored in [Release v1.0.0](https://github.com/kitteket2/medjepa/releases/tag/v1.0.0)). On your **first** analysis run, Hugging Face will automatically cache the frozen `facebook/ijepa_vith14_1k` backbone (~2.5 GB) into `~/.cache/huggingface`.
+- **Stage 1 weights (`ml/checkpoints/ijepa_med_restorer.pt`, 23.44 MiB)** are **already included** in this repository (and mirrored in [Release v1.0.0](https://github.com/kitteket2/medjepa/releases/tag/v1.0.0)). On your **first** analysis run, Hugging Face will automatically cache the frozen `facebook/ijepa_vith14_1k` backbone (~2.5 GiB) into `~/.cache/huggingface`.
 - **Stage 2 weights (MedGemma 2 E4B `Q4_K_M` + `mmproj`):** run the resumable download script (verifies file size and `GGUF` magic headers):
   ```bash
   bash scripts/download_medgemma.sh
   ```
-  This saves `medgemma-2-E4B-it-Q4_K_M.gguf` (~5.3 GB) and `mmproj-medgemma-2-E4B-it-Q8_0.gguf` (~534 MB) into `models/medgemma/`.
+  This saves `medgemma-2-E4B-it-Q4_K_M.gguf` (~5.26 GiB) and `mmproj-medgemma-2-E4B-it-Q8_0.gguf` (~534 MiB) into `models/medgemma/`.
 
   > **Tight VRAM or older `llama.cpp` fallback:** Download the lighter MedGemma 1.5 4B model (~3.4 GB) instead:
   > ```bash
@@ -155,10 +155,10 @@ You should see:
 ## How to Use the App
 
 1. Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
-2. Choose one of the **6 bundled presets** across **MRI**, **X-Ray**, and **CT** (or drag-and-drop your own PNG/JPEG/BMP/WEBP/TIFF scan up to 15 MB).
-3. Adjust the **Synthetic Noise** slider (`0.00` to `1.00`, default `0.35`) to test real-time denoising + PSNR/SSIM calculation, or set it to `0.00` to restore an already noisy uploaded scan without adding synthetic noise.
-4. Keep **Compare Noisy vs Enhanced** enabled to see how MedGemma 2's report changes before and after I-JEPA restoration.
-5. Click **Run Pipeline** (~13–16 seconds total on RTX 3070 after first-run backbone cache):
+2. Choose one of the **6 bundled presets** across **Brain MRI**, **Chest X-Ray**, and **Abdominal CT** (or drag-and-drop your own PNG/JPEG/BMP/WEBP/TIFF scan up to 15 MB).
+3. Adjust the **Degradation Intensity** slider (`0.00` to `1.00`, defaulting to the selected preset's level such as `0.40` for `mri_sample_1`; API default `0.35`) to test real-time denoising + PSNR/SSIM calculation, or toggle **Synthetic Noise Injection** OFF (or set to `0.00`) to restore an already noisy uploaded scan without adding synthetic noise.
+4. Keep **Compare Noisy vs Enhanced Report** enabled to see how MedGemma 2's report changes before and after I-JEPA restoration.
+5. Click **Run Pipeline** (~11–20 seconds total on RTX 3070 after first-run backbone cache):
    - Drag the interactive **Before / After** slider to inspect fine anatomical details.
    - Review **PSNR / SSIM** gains, per-stage latencies, and **5-point VRAM telemetry** proving clean GPU handover.
    - Compare the structured **MedGemma 2** clinical reports side by side.
@@ -178,6 +178,8 @@ All runtime settings live in `.env` (see [`.env.example`](.env.example)):
 | `MEDGEMMA_VARIANT` | `auto` | `auto`, `2` (MedGemma 2 E4B), or `1.5` (MedGemma 1.5 4B) |
 | `MEDGEMMA_MODEL_PATH` | `models/medgemma/medgemma-2-E4B-it-Q4_K_M.gguf` | Override GGUF model file path |
 | `MEDGEMMA_MMPROJ_PATH` | `models/medgemma/mmproj-medgemma-2-E4B-it-Q8_0.gguf` | Override vision projector GGUF path |
+| `MEDGEMMA_MODEL_NAME` | `medgemma-2-E4B-it-Q4_K_M` | Override model display name reported in API responses |
+| `DEMO_SAMPLES_DIR` | `demo_samples` | Directory containing `manifest.json` and preset PNG scans |
 | `MEDGEMMA_NGL` | `auto` | GPU layer offload strategy passed to `llama-server` |
 | `MEDGEMMA_CTX_SIZE` | `2048` | Context window for multimodal prompts (lower to `1024` if VRAM is tight) |
 | `MEDGEMMA_FIT_TARGET_MB` | `512` | Free VRAM reserve target passed to `--fit-target` |
@@ -191,8 +193,8 @@ All runtime settings live in `.env` (see [`.env.example`](.env.example)):
 
 | Symptom | Fix |
 |---|---|
-| `/api/health` returns `"status": "degraded"` | Check `ijepa_checkpoint_ready` and `medgemma_weights_ready` in the JSON response. Run `bash scripts/download_medgemma.sh` if MedGemma weights are missing, or verify `IJEPA_CHECKPOINT` exists. |
-| `llama-server` not found (`FileNotFoundError`) | Install `llama.cpp` with CUDA (Step 1) and set `LLAMA_SERVER_BIN=/full/path/to/llama-server` in `.env`. |
+| `/api/health` returns `"status": "degraded"` | Check GPU availability (`gpu_available`), `ijepa_checkpoint_ready`, `medgemma_weights_ready`, and `LLAMA_SERVER_BIN`. Run `bash scripts/download_medgemma.sh` if MedGemma weights are missing, or verify `IJEPA_CHECKPOINT` and `LLAMA_SERVER_BIN` exist. |
+| `llama-server` not found (`503 MODEL_NOT_READY`) | Install `llama.cpp` with CUDA (Step 1) and set `LLAMA_SERVER_BIN=/full/path/to/llama-server` in `.env`. |
 | `llama-server` rejects `--reasoning` or `gemma4` | Your `llama.cpp` build is too old for MedGemma 2 E4B. Update `llama.cpp` to a current build, or switch to MedGemma 1.5 (`MEDGEMMA_VARIANT=1.5 bash scripts/download_medgemma.sh` and set `MEDGEMMA_VARIANT=1.5` in `.env`). |
 | First analysis takes 1–3 minutes | On the very first Stage 1 run, Hugging Face downloads `facebook/ijepa_vith14_1k` (~2.5 GB) into `~/.cache/huggingface`. Subsequent runs take ~13–16 s total. |
 | CUDA Out-Of-Memory on 6–8 GB GPU (desktop apps using VRAM) | Close heavy GPU apps (browsers/games), set `MEDGEMMA_MMPROJ_OFFLOAD=false` and `MEDGEMMA_CTX_SIZE=1024` in `.env`, or use `MEDGEMMA_VARIANT=1.5`. |
@@ -208,7 +210,7 @@ All runtime settings live in `.env` (see [`.env.example`](.env.example)):
 - **Zero-Extra-VRAM JEPA Latent Consistency Loss:**
   $$\mathcal{L}_{\text{total}} = 1.0 \cdot \mathcal{L}_1(\hat{x}, x) + 0.5 \cdot (1 - \text{SSIM}(\hat{x}, x)) + 0.1 \cdot \text{SmoothL1}(E_{\text{LoRA}}(\hat{x}), \text{sg}[E_{\text{base}}(x)])$$
   Teacher latents $E_{\text{base}}(x)$ are computed without loading a second ViT-H/14 by calling `with self.encoder.disable_adapter():` under `torch.no_grad()`.
-- **Compact Checkpoint:** `ml/checkpoints/ijepa_med_restorer.pt` stores only the trainable LoRA + decoder state dicts (**23.44 MB**).
+- **Compact Checkpoint:** `ml/checkpoints/ijepa_med_restorer.pt` stores only the trainable LoRA + decoder state dicts (**23.44 MiB**), with ImageNet normalization metadata (`normalization="imagenet"`) and LoRA merged into the backbone at load time (`merge_and_unload()`).
 
 ### Stage 2: Local Clinical Vision Analysis (MedGemma 2)
 - **Runtime:** `llama-server` (`llama.cpp` CUDA) launched per request as an isolated process group (`start_new_session=True`), terminated cleanly with `SIGTERM` → `SIGKILL` in `finally:` blocks.
@@ -223,23 +225,23 @@ All benchmarks below were measured on an **NVIDIA GeForce RTX 3070 Laptop GPU (8
 
 ### 1. Offline Multi-Modality Restoration (`ml/checkpoints/eval_metrics.json`)
 
-Evaluated via `ml/eval.py` on held-out MedMNIST test splits (`n = 150` images per modality across noise levels `0.25`, `0.40`, `0.60`; checkpoint size `23.442 MB`):
+Trained on the unified **238,597-scan multi-source dataset** (`ml/data/unified/`: genuine Brain MRI `Alzheimer_MRI + BrainTumorMRI` [9,618 train / 1,069 val / 2,310 test, SHA-256 deduplicated], Chest X-Ray `PneumoniaMNIST + ChestMNIST` [83,176 / 11,743 / 23,057], multi-plane Abdominal CT `OrganAMNIST + OrganCMNIST + OrganSMNIST` [61,468 / 11,335 / 34,821]) and evaluated via `ml/eval.py` on held-out test splits (`n = 150` images per modality across noise levels `0.25`, `0.40`, `0.60`; Wang et al. 2004 Gaussian-11 SSIM; checkpoint size `23.44 MiB`):
 
-| Modality (Dataset) | Noise Type | Noise Level | PSNR Noisy → Enhanced (Gain) | SSIM Noisy → Enhanced (Gain) |
+| Modality (Datasets) | Noise Type | Noise Level | PSNR Noisy → Enhanced (Gain) | SSIM Noisy → Enhanced (Gain) |
 |---|---|---:|---|---|
-| **MRI** (`BreastMNIST`) | Rician | `0.25` | `24.42 → 30.65 dB` (**+6.22 dB**) | `0.5641 → 0.8586` (**+0.2945**) |
-| **MRI** (`BreastMNIST`) | Rician | `0.40` | `21.51 → 29.07 dB` (**+7.56 dB**) | `0.4321 → 0.8120` (**+0.3800**) |
-| **MRI** (`BreastMNIST`) | Rician | `0.60` | `18.69 → 27.07 dB` (**+8.37 dB**) | `0.3038 → 0.7438` (**+0.4400**) |
-| **MRI Overall** | Rician | `all` | `21.54 → 28.93 dB` (**+7.38 dB**) | `0.4333 → 0.8048` (**+0.3715**) |
-| **X-Ray** (`PneumoniaMNIST`) | Poisson + Gaussian | `0.25` | `22.19 → 22.40 dB` (**+0.21 dB**) | `0.3363 → 0.5478` (**+0.2115**) |
-| **X-Ray** (`PneumoniaMNIST`) | Poisson + Gaussian | `0.40` | `21.19 → 22.21 dB` (**+1.02 dB**) | `0.2935 → 0.5359` (**+0.2424**) |
-| **X-Ray** (`PneumoniaMNIST`) | Poisson + Gaussian | `0.60` | `19.76 → 21.92 dB` (**+2.16 dB**) | `0.2376 → 0.5172` (**+0.2795**) |
-| **X-Ray Overall** | Poisson + Gaussian | `all` | `21.05 → 22.17 dB` (**+1.13 dB**) | `0.2891 → 0.5336` (**+0.2445**) |
-| **CT** (`OrganAMNIST`) | Poisson + Gaussian + Motion | `0.25` | `23.81 → 25.48 dB` (**+1.67 dB**) | `0.4669 → 0.7558` (**+0.2889**) |
-| **CT** (`OrganAMNIST`) | Poisson + Gaussian + Motion | `0.40` | `22.83 → 25.16 dB` (**+2.34 dB**) | `0.4100 → 0.7426` (**+0.3326**) |
-| **CT** (`OrganAMNIST`) | Poisson + Gaussian + Motion | `0.60` | `21.56 → 24.89 dB` (**+3.33 dB**) | `0.3500 → 0.7290` (**+0.3790**) |
-| **CT Overall** | Poisson + Gaussian + Motion | `all` | `22.73 → 25.18 dB` (**+2.45 dB**) | `0.4090 → 0.7425` (**+0.3335**) |
-| **Grand Mean** | All Modalities | `all` | `21.77 → 25.43 dB` (**+3.65 dB**) | `0.3771 → 0.6936` (**+0.3165**) |
+| **Brain MRI** (`Alzheimer_MRI + BrainTumorMRI`) | Rician | `0.25` | `25.67 → 35.17 dB` (**+9.50 dB**) | `0.5127 → 0.9294` (**+0.4166**) |
+| **Brain MRI** (`Alzheimer_MRI + BrainTumorMRI`) | Rician | `0.40` | `21.54 → 32.71 dB` (**+11.18 dB**) | `0.3975 → 0.9008` (**+0.5033**) |
+| **Brain MRI** (`Alzheimer_MRI + BrainTumorMRI`) | Rician | `0.60` | `18.00 → 30.43 dB` (**+12.43 dB**) | `0.2975 → 0.8677` (**+0.5702**) |
+| **Brain MRI Overall** | Rician | `all` | `21.74 → 32.77 dB` (**+11.04 dB**) | `0.4026 → 0.8993` (**+0.4967**) |
+| **Chest X-Ray** (`PneumoniaMNIST + ChestMNIST`) | Poisson + Gaussian | `0.25` | `23.48 → 35.37 dB` (**+11.89 dB**) | `0.3615 → 0.9240` (**+0.5625**) |
+| **Chest X-Ray** (`PneumoniaMNIST + ChestMNIST`) | Poisson + Gaussian | `0.40` | `20.70 → 33.89 dB` (**+13.19 dB**) | `0.2485 → 0.9044` (**+0.6559**) |
+| **Chest X-Ray** (`PneumoniaMNIST + ChestMNIST`) | Poisson + Gaussian | `0.60` | `18.33 → 32.46 dB` (**+14.13 dB**) | `0.1700 → 0.8796` (**+0.7096**) |
+| **Chest X-Ray Overall** | Poisson + Gaussian | `all` | `20.84 → 33.91 dB` (**+13.07 dB**) | `0.2600 → 0.9027` (**+0.6427**) |
+| **Abdominal CT** (`OrganA + OrganC + OrganS`) | Poisson + Gaussian + Motion | `0.25` | `25.19 → 34.99 dB` (**+9.80 dB**) | `0.5260 → 0.9352` (**+0.4092**) |
+| **Abdominal CT** (`OrganA + OrganC + OrganS`) | Poisson + Gaussian + Motion | `0.40` | `22.28 → 32.86 dB` (**+10.58 dB**) | `0.3793 → 0.9012` (**+0.5219**) |
+| **Abdominal CT** (`OrganA + OrganC + OrganS`) | Poisson + Gaussian + Motion | `0.60` | `19.78 → 31.00 dB` (**+11.22 dB**) | `0.2660 → 0.8633` (**+0.5972**) |
+| **Abdominal CT Overall** | Poisson + Gaussian + Motion | `all` | `22.42 → 32.95 dB` (**+10.54 dB**) | `0.3904 → 0.8999` (**+0.5094**) |
+| **Grand Mean (Macro Avg)** | All Modalities | `all` | `21.66 → 33.21 dB` (**+11.55 dB**) | `0.3510 → 0.9006` (**+0.5496**) |
 
 ### 2. End-to-End Real-GPU Pipeline Telemetry (`scripts/e2e_verify.py`)
 
@@ -247,12 +249,12 @@ Full sequential run (`Stage 1 I-JEPA → Unload → Stage 2 MedGemma 2 E4B Q4_K_
 
 | Modality | Preset | PSNR Noisy → Enhanced | SSIM Noisy → Enhanced | Latency S1 / S2 / Total | VRAM Base / Peak S1 / After S1 / Peak S2 / After S2 | Status |
 |---|---|---|---|---|---|---|
-| **MRI** | `mri_sample_1` | `21.72 → 27.85 dB` (`+6.13`) | `0.526 → 0.848` (`+0.322`) | `2.68s / 12.67s / 15.65s` | `501 / 2106 / 670 / 4892 / 670 MiB` | **PASS** |
-| **X-Ray** | `xray_sample_1` | `23.69 → 25.17 dB` (`+1.48`) | `0.404 → 0.793` (`+0.389`) | `2.64s / 11.36s / 14.25s` | `670 / 2106 / 670 / 4892 / 670 MiB` | **PASS** |
-| **CT** | `ct_sample_1` | `23.62 → 26.71 dB` (`+3.08`) | `0.579 → 0.878` (`+0.299`) | `1.90s / 11.14s / 13.29s` | `670 / 2106 / 675 / 4892 / 670 MiB` | **PASS** |
+| **Brain MRI** | `mri_sample_1` | `21.18 → 34.53 dB` (`+13.35`) | `0.341 → 0.946` (`+0.605`) | `2.68s / 14.31s / 20.12s` | `487 / 2033 / 675 / 4894 / 675 MiB` | **PASS** |
+| **Chest X-Ray** | `xray_sample_1` | `22.89 → 33.86 dB` (`+10.97`) | `0.340 → 0.919` (`+0.579`) | `3.30s / 10.12s / 13.51s` | `675 / 2111 / 675 / 4894 / 659 MiB` | **PASS** |
+| **Abdominal CT** | `ct_sample_1` | `23.34 → 31.59 dB` (`+8.25`) | `0.483 → 0.924` (`+0.441`) | `1.18s / 9.91s / 11.19s` | `659 / 2095 / 659 / 4878 / 659 MiB` | **PASS** |
 
-- **Peak VRAM:** `2106 MiB` (~2.06 GiB) in Stage 1 and `4892 MiB` (~4.78 GiB) in Stage 2 — leaving **> 3.2 GiB headroom** inside 8192 MiB with zero OOMs.
-- **Clean Handover:** Post-Stage-1 and Post-Stage-2 VRAM both return to desktop baseline (`670–675 MiB`).
+- **Peak VRAM:** `2111 MiB` (~2.06 GiB) in Stage 1 and `4894 MiB` (~4.78 GiB) in Stage 2 — leaving **> 3.2 GiB headroom** inside 8192 MiB with zero OOMs.
+- **Clean Handover:** Post-Stage-1 and Post-Stage-2 VRAM both return to desktop baseline (`659–675 MiB`).
 
 ---
 
@@ -261,11 +263,14 @@ Full sequential run (`Stage 1 I-JEPA → Unload → Stage 2 MedGemma 2 E4B Q4_K_
 Pre-trained weights (`ml/checkpoints/ijepa_med_restorer.pt`) and demo presets (`demo_samples/`) are already committed. To retrain, re-evaluate, or run the full verification suite:
 
 ```bash
-# Retrain I-JEPA (bf16 + LoRA) + ResidualUNetDecoder on MedMNIST (~20 min on RTX 3070, ~3.9 GiB peak VRAM)
-.venv/bin/python -m ml.train --epochs 10 --samples-per-modality 600 --batch-size 8 --grad-accum 2 --max-minutes 20.0
+# Prepare unified 238,597-scan multi-source dataset (Brain MRI + Chest X-Ray + multi-plane CT)
+.venv/bin/python -m ml.dataset --prepare
 
-# Evaluate held-out MedMNIST test splits and regenerate ml/checkpoints/eval_metrics.json
-.venv/bin/python -m ml.eval --checkpoint ml/checkpoints/ijepa_med_restorer.pt
+# Retrain I-JEPA (bf16 + LoRA + channels_last + fused AdamW) + ResidualUNetDecoder (~26 min on RTX 3070, ~3.77 GiB peak VRAM)
+.venv/bin/python -m ml.train --epochs 12 --samples-per-modality 1000 --val-samples-per-modality 150 --batch-size 8 --grad-accum 2 --num-workers 4 --precision bf16 --channels-last --fused-optim --max-minutes 26
+
+# Evaluate held-out unified test splits and regenerate ml/checkpoints/eval_metrics.json
+.venv/bin/python -m ml.eval --checkpoint ml/checkpoints/ijepa_med_restorer.pt --samples-per-modality 150 --batch-size 16
 
 # Unit & mocked API/orchestrator tests (59 tests, no GPU required)
 .venv/bin/pytest tests/ -m "not gpu_e2e" -v
@@ -409,15 +414,15 @@ medjepa/
 ├── README.md
 ├── pyproject.toml
 ├── requirements.txt
-├── demo_samples/               # 6 MedMNIST 224x224 presets + manifest.json
+├── demo_samples/               # 6 Brain MRI, Chest X-Ray & CT 224x224 presets + manifest.json
 ├── docs/
 │   ├── DEMO_SCRIPT.md          # 2-minute demo video walkthrough script
 │   └── DEVPOST.md              # GenHacks Devpost submission text
 ├── ml/
 │   ├── checkpoints/
-│   │   ├── ijepa_med_restorer.pt   # Fine-tuned LoRA + decoder weights (23.44 MB)
+│   │   ├── ijepa_med_restorer.pt   # Fine-tuned LoRA + decoder weights (23.44 MiB)
 │   │   └── eval_metrics.json       # Multi-modality PSNR/SSIM benchmark results
-│   ├── dataset.py              # Balanced MedMNIST loader (Pneumonia/OrganA/Breast)
+│   ├── dataset.py              # Balanced unified 238,597-scan loader (Brain MRI / X-Ray / CT)
 │   ├── enhancer.py             # Clean IJepaEnhancer (load / enhance / unload)
 │   ├── eval.py                 # Held-out PSNR/SSIM evaluator
 │   ├── losses.py               # L1 + (1 - SSIM) + JEPA latent consistency loss

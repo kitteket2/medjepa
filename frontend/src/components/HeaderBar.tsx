@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { Activity, Cpu, HardDrive, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import type { ActiveStage, HealthResponse } from "../types/api";
 
@@ -9,11 +10,19 @@ interface HeaderBarProps {
   onRefreshHealth: () => void;
 }
 
-function getStageBadge(stage: ActiveStage, isOffline: boolean) {
+interface StageBadgeConfig {
+  label: string;
+  dotColorClass: string;
+  pulse: boolean;
+  pillClass: string;
+}
+
+function getStageBadge(stage: ActiveStage, isOffline: boolean): StageBadgeConfig {
   if (isOffline) {
     return {
       label: "Backend Offline",
-      dotClass: "bg-rose-400",
+      dotColorClass: "bg-rose-400",
+      pulse: false,
       pillClass: "border-rose-500/30 bg-rose-950/40 text-rose-200",
     };
   }
@@ -21,25 +30,28 @@ function getStageBadge(stage: ActiveStage, isOffline: boolean) {
     case "stage1_ijepa":
       return {
         label: "Stage 1: I-JEPA Restoring...",
-        dotClass: "bg-cyan-400 animate-ping",
+        dotColorClass: "bg-cyan-400",
+        pulse: true,
         pillClass: "border-cyan-500/40 bg-cyan-950/50 text-cyan-200",
       };
     case "stage2_medgemma":
       return {
         label: "Stage 2: MedGemma 2 Analyzing...",
-        dotClass: "bg-emerald-400 animate-ping",
+        dotColorClass: "bg-emerald-400",
+        pulse: true,
         pillClass: "border-emerald-500/40 bg-emerald-950/50 text-emerald-200",
       };
     default:
       return {
         label: "Pipeline Idle",
-        dotClass: "bg-emerald-400",
+        dotColorClass: "bg-emerald-400",
+        pulse: false,
         pillClass: "border-slate-700 bg-slate-900/80 text-slate-300",
       };
   }
 }
 
-export function HeaderBar({
+export const HeaderBar = memo(function HeaderBar({
   health,
   healthError,
   isCheckingHealth,
@@ -47,8 +59,12 @@ export function HeaderBar({
   onRefreshHealth,
 }: HeaderBarProps) {
   const isOffline = health === null;
-  const effectiveStage: ActiveStage = localRunningStage ?? health?.active_stage ?? "idle";
-  const stageBadge = getStageBadge(effectiveStage, isOffline && !localRunningStage);
+  // When backend health is unreachable, keep the stage badge aligned with offline status
+  // rather than showing a pulsing running stage alongside the unreachable badge.
+  const effectiveStage: ActiveStage = isOffline
+    ? "idle"
+    : localRunningStage ?? health.active_stage ?? "idle";
+  const stageBadge = getStageBadge(effectiveStage, isOffline);
 
   const hasVramStats =
     health !== null &&
@@ -56,12 +72,26 @@ export function HeaderBar({
     health.vram_total_mb !== null &&
     Number.isFinite(health.vram_used_mb) &&
     Number.isFinite(health.vram_total_mb);
-  const vramUsedGb = hasVramStats
+  const vramUsedGib = hasVramStats
     ? ((health.vram_used_mb as number) / 1024).toFixed(2)
     : null;
-  const vramTotalGb = hasVramStats
+  const vramTotalGib = hasVramStats
     ? ((health.vram_total_mb as number) / 1024).toFixed(1)
     : null;
+
+  const hardwareModeBadge =
+    health === null
+      ? "Sequential Pipeline"
+      : health.gpu_available &&
+          health.vram_total_mb !== null &&
+          Number.isFinite(health.vram_total_mb) &&
+          health.vram_total_mb > 0
+        ? `${Math.round(health.vram_total_mb / 1024)} GiB VRAM Sequential`
+        : health.gpu_available
+          ? "GPU Sequential"
+          : "CPU Sequential Mode";
+
+  const isHealthy = health?.status === "ok";
 
   return (
     <header className="border-b border-slate-800/80 bg-[#0b1120]/95 backdrop-blur">
@@ -76,7 +106,7 @@ export function HeaderBar({
                 MedJEPA
               </h1>
               <span className="rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 font-mono text-[11px] font-medium text-cyan-300">
-                8 GB VRAM Sequential
+                {hardwareModeBadge}
               </span>
             </div>
             <p className="text-xs text-slate-400">
@@ -91,17 +121,13 @@ export function HeaderBar({
             className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 font-medium ${stageBadge.pillClass}`}
           >
             <span className="relative flex h-2 w-2">
+              {stageBadge.pulse && (
+                <span
+                  className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${stageBadge.dotColorClass}`}
+                />
+              )}
               <span
-                className={`absolute inline-flex h-full w-full rounded-full opacity-75 ${stageBadge.dotClass}`}
-              />
-              <span
-                className={`relative inline-flex h-2 w-2 rounded-full ${
-                  isOffline && !localRunningStage
-                    ? "bg-rose-400"
-                    : effectiveStage === "stage1_ijepa"
-                      ? "bg-cyan-400"
-                      : "bg-emerald-400"
-                }`}
+                className={`relative inline-flex h-2 w-2 rounded-full ${stageBadge.dotColorClass}`}
               />
             </span>
             <span>{stageBadge.label}</span>
@@ -115,9 +141,9 @@ export function HeaderBar({
                 <span className="max-w-[170px] truncate font-medium">
                   {health.gpu_name ?? (health.gpu_available ? "CUDA GPU" : "CPU Mode")}
                 </span>
-                {vramUsedGb !== null && vramTotalGb !== null && (
+                {vramUsedGib !== null && vramTotalGib !== null && (
                   <span className="font-mono text-[11px] text-slate-400">
-                    ({vramUsedGb}/{vramTotalGb} GiB)
+                    ({vramUsedGib}/{vramTotalGib} GiB)
                   </span>
                 )}
               </div>
@@ -143,18 +169,24 @@ export function HeaderBar({
                 </span>
               </div>
 
-              <div className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/20 bg-emerald-950/30 px-2 py-1.5 text-emerald-300">
+              <div
+                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 ${
+                  isHealthy
+                    ? "border-emerald-500/20 bg-emerald-950/30 text-emerald-300"
+                    : "border-amber-500/30 bg-amber-950/30 text-amber-300"
+                }`}
+              >
                 <Wifi className="h-3.5 w-3.5" />
-                <span>{health.status === "ok" ? "Online" : "Degraded"}</span>
+                <span>{isHealthy ? "Online" : "Degraded"}</span>
               </div>
             </>
           ) : (
             <div
-              title={healthError ?? "FastAPI backend unreachable on :8000"}
+              title={healthError ?? "FastAPI backend /api/health unreachable"}
               className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-950/30 px-2.5 py-1.5 text-rose-200"
             >
               <WifiOff className="h-3.5 w-3.5 text-rose-400" />
-              <span>API :8000 Unreachable</span>
+              <span>Backend API Unreachable</span>
             </div>
           )}
 
@@ -172,4 +204,4 @@ export function HeaderBar({
       </div>
     </header>
   );
-}
+});

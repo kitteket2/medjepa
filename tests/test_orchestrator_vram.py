@@ -3,21 +3,23 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pytest
 from PIL import Image
 
 from backend.config import Settings, V15_MMPROJ_REL, V15_MODEL_NAME, V15_MODEL_REL
 from backend.llama_client import LlamaServerClient, LlamaServerError
-from backend.orchestrator import PipelineError, VRAMOrchestrator, compute_psnr
+from backend.orchestrator import PipelineError, VRAMOrchestrator
 from backend.prompts import parse_clinical_report
 from tests.conftest import make_dummy_report
 
 
 class _RecordingEnhancer:
+    """Stage 1 enhancer double recording lifecycle events in call order."""
+
     def __init__(self, events: list[str], *, fail_on_enhance: bool = False, delay_s: float = 0.0) -> None:
         self.events = events
         self.fail_on_enhance = fail_on_enhance
@@ -33,8 +35,6 @@ class _RecordingEnhancer:
         _ = modality
         self.events.append("stage1:enhance")
         if self.delay_s > 0:
-            import time
-
             time.sleep(self.delay_s)
         if self.fail_on_enhance:
             raise RuntimeError("Simulated CUDA failure inside enhance()")
@@ -46,6 +46,8 @@ class _RecordingEnhancer:
 
 
 class _RecordingLlamaClient(LlamaServerClient):
+    """Stage 2 LlamaServerClient double recording start/analyze/compare/stop order."""
+
     def __init__(
         self,
         settings: Settings,
@@ -54,12 +56,14 @@ class _RecordingLlamaClient(LlamaServerClient):
         fail_stage2: bool = False,
         oom_once: bool = False,
         delay_s: float = 0.0,
+        on_start_cb=None,
     ) -> None:
-        super().__init__(settings)
+        super().__init__(settings, stop_timeout_s=0.3)
         self.events = events
         self.fail_stage2 = fail_stage2
         self.oom_once = oom_once
         self.delay_s = delay_s
+        self.on_start_cb = on_start_cb
         self.start_offload_flags: list[bool] = []
         self._running = False
 
@@ -72,6 +76,8 @@ class _RecordingLlamaClient(LlamaServerClient):
         self.start_offload_flags.append(flag)
         self.events.append(f"stage2:start(offload={flag})")
         self._running = True
+        if self.on_start_cb is not None:
+            self.on_start_cb()
         if self.oom_once and flag is True:
             self.oom_once = False
             raise LlamaServerError(
@@ -123,17 +129,34 @@ async def test_orchestrator_strict_sequential_order_and_active_stages(
 ) -> None:
     events: list[str] = []
     settings: Settings = temp_backend_env["settings"]
-    llama = _RecordingLlamaClient(settings, events)
+    enhancer_ref: list[_RecordingEnhancer] = []
+    observed_stage2: list[str] = []
+
+    def _on_stage2_start() -> None:
+        observed_stage2.append(orch.active_stage)
+
+    llama = _RecordingLlamaClient(settings, events, on_start_cb=_on_stage2_start)
 
     def _factory(_ckpt: str) -> _RecordingEnhancer:
         assert orch.active_stage == "stage1_ijepa"
-        return _RecordingEnhancer(events)
+        enh = _RecordingEnhancer(events)
+        enhancer_ref.append(enh)
+        return enh
+
+    def _stateful_vram() -> dict[str, Any]:
+        if enhancer_ref and enhancer_ref[-1].loaded:
+            used = 2100.0
+        elif llama.is_running:
+            used = 4900.0
+        else:
+            used = 650.0
+        return {"gpu_available": True, "vram_used_mb": used}
 
     orch = VRAMOrchestrator(
         settings,
         enhancer_factory=_factory,
         llama_client=llama,
-        vram_query_fn=lambda: {"gpu_available": True, "vram_used_mb": 900.0},
+        vram_query_fn=_stateful_vram,
     )
 
     resp = await orch.run_pipeline(
@@ -146,7 +169,12 @@ async def test_orchestrator_strict_sequential_order_and_active_stages(
     )
 
     assert orch.active_stage == "idle"
-    assert resp.vram_telemetry.baseline_mb == 900.0
+    assert observed_stage2 == ["stage2_medgemma"]
+    assert resp.vram_telemetry.baseline_mb == 650.0
+    assert resp.vram_telemetry.peak_stage1_mb == 2100.0
+    assert resp.vram_telemetry.after_stage1_unload_mb == 650.0
+    assert resp.vram_telemetry.peak_stage2_mb == 4900.0
+    assert resp.vram_telemetry.after_stage2_unload_mb == 650.0
     assert events == [
         "stage1:load",
         "stage1:enhance",
@@ -202,8 +230,6 @@ async def test_orchestrator_serializes_concurrent_requests(
 
         def enhance(self, image: Image.Image, modality: str = "xray") -> Image.Image:
             _ = modality
-            import time
-
             time.sleep(self.delay_s)
             return image.convert("RGB")
 
@@ -395,6 +421,18 @@ def test_prompts_resilient_json_parsing_and_thought_stripping() -> None:
     assert len(prose_report.findings) == 1
     assert prose_report.raw_text == prose_only
 
+    # Regression B5: preserve leading clinical measurements while stripping list numbering
+    measurement_json = (
+        '{"summary": "Focal lesion noted.", '
+        '"findings": "1. Clear margins\\n- 2.5 cm opacity in right lower lobe\\n• 3 mm nodule"}'
+    )
+    meas_report = parse_clinical_report(measurement_json)
+    assert meas_report.findings == [
+        "Clear margins",
+        "2.5 cm opacity in right lower lobe",
+        "3 mm nodule",
+    ]
+
 
 def test_settings_auto_fallback_to_medgemma_15(tmp_path: Path) -> None:
     v15_model = tmp_path / V15_MODEL_REL
@@ -410,8 +448,19 @@ def test_settings_auto_fallback_to_medgemma_15(tmp_path: Path) -> None:
     assert resolved_name == V15_MODEL_NAME
     assert settings.medgemma_ready() is True
 
+    # Regression B6: direct Settings(medgemma_variant="1.5") resolves 1.5 defaults without from_env()
+    direct_15 = Settings(root_dir=tmp_path, medgemma_variant="1.5")
+    m15, mm15, name15 = direct_15.resolved_medgemma()
+    assert m15 == v15_model.resolve()
+    assert mm15 == v15_mmproj.resolve()
+    assert name15 == V15_MODEL_NAME
 
-def test_compute_psnr_clamps_zero_mse_to_finite_100() -> None:
-    img = np.full((32, 32, 3), 0.5, dtype=np.float32)
-    psnr = compute_psnr(img, img.copy())
-    assert psnr == 100.0
+    # Regression B6: explicit custom path must NOT silently fall back to 1.5 when missing
+    custom_missing = Settings(
+        root_dir=tmp_path,
+        medgemma_variant="auto",
+        medgemma_model_path="models/custom/missing.gguf",
+    )
+    cm, _, _ = custom_missing.resolved_medgemma()
+    assert cm == (tmp_path / "models/custom/missing.gguf").resolve()
+    assert custom_missing.medgemma_ready() is False

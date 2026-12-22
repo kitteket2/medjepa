@@ -6,19 +6,24 @@ import pytest
 import torch
 from fastapi.testclient import TestClient
 
-from backend.app import app
 from tests.conftest import decode_data_url_to_pil
 
 VRAM_LIMIT_MIB = 8192.0
 VRAM_RELEASE_TOLERANCE_MIB = 250.0
+_EMPTY_REPORT_MARKER = "Model returned an empty response."
+_FALLBACK_CONFIDENCE_MARKER = "Fallback parser extracted prose"
 
 
 @pytest.mark.gpu_e2e
 def test_real_gpu_e2e_all_modalities() -> None:
+    """Verify full sequential Stage 1 -> unload -> Stage 2 -> stop across MRI, X-Ray, and CT on GPU."""
     if not torch.cuda.is_available():
         pytest.skip("CUDA GPU is required for gpu_e2e tests.")
 
-    with TestClient(app) as client:
+    # Lazy import avoids instantiating the global app / loading .env at pytest collection time.
+    from backend.app import create_app
+
+    with TestClient(create_app()) as client:
         health_resp = client.get("/api/health")
         assert health_resp.status_code == 200
         health = health_resp.json()
@@ -76,10 +81,16 @@ def test_real_gpu_e2e_all_modalities() -> None:
 
             report_enh = body["report_enhanced"]
             report_noisy = body["report_noisy"]
-            assert report_enh["summary"].strip()
-            assert len(report_enh["findings"]) >= 1
-            assert report_noisy is not None and report_noisy["summary"].strip()
-            assert len(report_noisy["findings"]) >= 1
+            for label, rep in (("report_enhanced", report_enh), ("report_noisy", report_noisy)):
+                assert rep is not None, f"{modality}: {label} is None"
+                assert rep["raw_text"].strip(), f"{modality}: empty {label}.raw_text"
+                assert rep["summary"].strip() and rep["summary"].strip() != _EMPTY_REPORT_MARKER, (
+                    f"{modality}: empty/fallback {label}.summary"
+                )
+                assert len(rep["findings"]) >= 1
+                assert _FALLBACK_CONFIDENCE_MARKER not in rep["confidence_note"], (
+                    f"{modality}: {label} fell back to prose parser: {rep['confidence_note']}"
+                )
             assert body["comparison_summary"] and body["comparison_summary"].strip()
 
             vram = body["vram_telemetry"]

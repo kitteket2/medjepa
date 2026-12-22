@@ -2,6 +2,8 @@ export type Modality = "mri" | "xray" | "ct";
 
 export type ActiveStage = "idle" | "stage1_ijepa" | "stage2_medgemma";
 
+export type ErrorStage = "stage1_ijepa" | "stage2_medgemma" | "validation";
+
 export interface HealthResponse {
   status: "ok" | "degraded";
   active_stage: ActiveStage;
@@ -95,13 +97,12 @@ export interface AnalyzeResponse {
 export interface ApiErrorBody {
   detail: string | Array<{ msg?: string; loc?: Array<string | number> }>;
   code?: string;
-  stage?: string;
+  stage?: ErrorStage;
 }
 
 export interface AnalyzeRequestParams {
   file?: File | null;
   presetId?: string | null;
-  imageBase64?: string | null;
   modality: Modality;
   applySyntheticNoise: boolean;
   noiseLevel: number;

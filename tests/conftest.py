@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import io
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -31,20 +32,24 @@ def make_gradient_rgb_image(width: int = 224, height: int = 224, seed: int = 7) 
 
 
 def image_to_bytes(image: Image.Image, fmt: str = "PNG") -> bytes:
+    """Serialize a PIL image into in-memory bytes using the requested format."""
     buf = io.BytesIO()
     image.save(buf, format=fmt)
     return buf.getvalue()
 
 
 def decode_data_url_to_pil(data_url: str) -> Image.Image:
+    """Decode a PNG base64 data URL into a loaded PIL Image and assert PNG format."""
     assert data_url.startswith("data:image/png;base64,"), f"Unexpected data URL prefix: {data_url[:40]}"
     raw = base64.b64decode(data_url.split(",", 1)[1], validate=True)
     img = Image.open(io.BytesIO(raw))
     img.load()
+    assert img.format == "PNG", f"Expected PNG payload, got {img.format!r}"
     return img
 
 
 def make_dummy_report(tag: str = "enhanced") -> ClinicalReport:
+    """Build a deterministic ClinicalReport stub for mocked Stage 2 tests."""
     return ClinicalReport(
         summary=f"Synthetic {tag} scan assessment showing preserved anatomical margins.",
         findings=[
@@ -61,12 +66,14 @@ def make_dummy_report(tag: str = "enhanced") -> ClinicalReport:
 
 @pytest.fixture
 def sample_rgb_pil() -> Image.Image:
+    """Provide a deterministic 224x224 RGB synthetic scan PIL image."""
     return make_gradient_rgb_image(224, 224, seed=42)
 
 
-@pytest.fixture
-def sample_png_bytes(sample_rgb_pil: Image.Image) -> bytes:
-    return image_to_bytes(sample_rgb_pil, fmt="PNG")
+@pytest.fixture(scope="session")
+def sample_png_bytes() -> bytes:
+    """Provide immutable session-cached PNG bytes of the synthetic 224x224 scan."""
+    return image_to_bytes(make_gradient_rgb_image(224, 224, seed=42), fmt="PNG")
 
 
 @pytest.fixture
@@ -105,15 +112,14 @@ def temp_backend_env(tmp_path: Path) -> dict[str, Any]:
     settings = Settings(
         root_dir=tmp_path,
         ijepa_checkpoint=str(ckpt_path),
+        llama_server_bin=sys.executable,
         medgemma_model_path=str(model_path),
         medgemma_mmproj_path=str(mmproj_path),
         demo_samples_dir=str(demo_dir),
     )
     return {
-        "tmp_path": tmp_path,
         "settings": settings,
         "ckpt_path": ckpt_path,
         "model_path": model_path,
         "mmproj_path": mmproj_path,
-        "demo_dir": demo_dir,
     }

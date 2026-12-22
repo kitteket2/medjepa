@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import base64
-import io
 import json
 from typing import Any
 
@@ -18,7 +17,14 @@ from backend.presets import PresetStore
 from tests.conftest import decode_data_url_to_pil, image_to_bytes, make_dummy_report
 
 
+def _reject_non_json_constant(val: str) -> Any:
+    """Reject NaN/Infinity/-Infinity during strict JSON decoding."""
+    raise ValueError(f"Non-standard JSON constant found: {val}")
+
+
 class _StubEnhancer:
+    """Lightweight Stage 1 enhancer double for black-box HTTP API tests."""
+
     def __init__(self, checkpoint_path: str) -> None:
         self.checkpoint_path = checkpoint_path
         self.loaded = False
@@ -39,6 +45,8 @@ class _StubEnhancer:
 
 
 class _StubLlamaClient:
+    """Lightweight Stage 2 MedGemma double recording calls without launching llama-server."""
+
     def __init__(self) -> None:
         self.is_running = False
         self.calls: list[dict[str, Any]] = []
@@ -86,7 +94,12 @@ class _StubLlamaClient:
         }
 
 
-def _build_mocked_client(temp_backend_env: dict[str, Any]) -> tuple[TestClient, _StubLlamaClient]:
+def _build_mocked_client(
+    temp_backend_env: dict[str, Any],
+    *,
+    gpu_available: bool = True,
+) -> tuple[TestClient, _StubLlamaClient]:
+    """Build a FastAPI TestClient wired to mocked Stage 1/Stage 2 doubles."""
     settings = temp_backend_env["settings"]
     llama = _StubLlamaClient()
     orch = VRAMOrchestrator(
@@ -94,11 +107,11 @@ def _build_mocked_client(temp_backend_env: dict[str, Any]) -> tuple[TestClient, 
         enhancer_factory=lambda ckpt: _StubEnhancer(ckpt),
         llama_client=llama,  # type: ignore[arg-type]
         vram_query_fn=lambda: {
-            "gpu_available": True,
-            "gpu_name": "NVIDIA GeForce RTX 3070 Laptop GPU",
-            "vram_total_mb": 8192.0,
-            "vram_free_mb": 7090.0,
-            "vram_used_mb": 820.0,
+            "gpu_available": gpu_available,
+            "gpu_name": "NVIDIA GeForce RTX 3070 Laptop GPU" if gpu_available else None,
+            "vram_total_mb": 8192.0 if gpu_available else None,
+            "vram_free_mb": 7372.0 if gpu_available else None,
+            "vram_used_mb": 820.0 if gpu_available else None,
         },
     )
     app = create_app(
@@ -130,6 +143,27 @@ def test_health_ok_and_degraded(temp_backend_env: dict[str, Any]) -> None:
         assert degraded["status"] == "degraded"
         assert degraded["ijepa_checkpoint_ready"] is False
         assert degraded["medgemma_weights_ready"] is True
+
+        # Restore checkpoint, remove MedGemma model -> degraded
+        temp_backend_env["ckpt_path"].write_bytes(b"stub-checkpoint")
+        temp_backend_env["model_path"].unlink()
+        degraded_mg = client.get("/api/health").json()
+        assert degraded_mg["status"] == "degraded"
+        assert degraded_mg["medgemma_weights_ready"] is False
+
+        # Restore MedGemma model, point llama_server_bin to missing binary -> degraded (I5)
+        temp_backend_env["model_path"].write_bytes(b"GGUF" + b"\x00" * 64)
+        temp_backend_env["settings"].llama_server_bin = "/nonexistent/llama-server"
+        degraded_bin = client.get("/api/health").json()
+        assert degraded_bin["status"] == "degraded"
+
+    # GPU unavailable -> degraded (I5)
+    temp_backend_env["settings"].llama_server_bin = str(temp_backend_env["ckpt_path"])
+    no_gpu_client, _ = _build_mocked_client(temp_backend_env, gpu_available=False)
+    with no_gpu_client:
+        no_gpu_health = no_gpu_client.get("/api/health").json()
+        assert no_gpu_health["status"] == "degraded"
+        assert no_gpu_health["gpu_available"] is False
 
 
 def test_presets_list_and_image_endpoints(temp_backend_env: dict[str, Any]) -> None:
@@ -239,8 +273,9 @@ def test_analyze_no_noise_and_compare_noisy_toggle(
         assert resp.status_code == 200
 
         # Ensure strict JSON serialization (no NaN/Inf)
-        body = json.loads(resp.text)
+        body = json.loads(resp.text, parse_constant=_reject_non_json_constant)
         assert body["noise_applied"] is False
+        assert body["noise_level"] == 0.0
         assert body["noise_type"] == "none"
         assert body["images"]["reference_clean_base64"] is None
         for k in (
@@ -407,3 +442,43 @@ def test_analyze_modality_auto_resolution(
         body = resp.json()
         assert body["modality"] == expected_modality
         assert body["noise_type"] == expected_noise_type
+
+
+def test_analyze_rejects_oversized_upload_and_decompression_bomb(
+    temp_backend_env: dict[str, Any],
+    sample_png_bytes: bytes,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regression probe for B16: oversized uploads and DecompressionBombError return HTTP 400."""
+    # 1. Oversized file upload & image_base64 (> max_upload_bytes) -> 400 INVALID_INPUT
+    temp_backend_env["settings"].max_upload_bytes = 256
+    client, _ = _build_mocked_client(temp_backend_env)
+    with client:
+        r_big_file = client.post(
+            "/api/analyze",
+            data={"modality": "xray"},
+            files={"file": ("big.png", sample_png_bytes, "image/png")},
+        )
+        assert r_big_file.status_code == 400
+        assert r_big_file.json()["code"] == "INVALID_INPUT"
+
+        big_b64 = base64.b64encode(sample_png_bytes).decode("ascii")
+        r_big_b64 = client.post(
+            "/api/analyze",
+            data={"modality": "xray", "image_base64": big_b64},
+        )
+        assert r_big_b64.status_code == 400
+        assert r_big_b64.json()["code"] == "INVALID_INPUT"
+
+    # 2. DecompressionBombError -> 400 INVALID_INPUT (not 500)
+    temp_backend_env["settings"].max_upload_bytes = 15 * 1024 * 1024
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
+    client2, _ = _build_mocked_client(temp_backend_env)
+    with client2:
+        r_bomb = client2.post(
+            "/api/analyze",
+            data={"modality": "xray"},
+            files={"file": ("bomb.png", sample_png_bytes, "image/png")},
+        )
+        assert r_bomb.status_code == 400
+        assert r_bomb.json()["code"] == "INVALID_INPUT"

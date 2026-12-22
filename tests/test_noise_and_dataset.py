@@ -73,11 +73,22 @@ def test_apply_medical_noise_zero_or_negative_returns_none_and_clone(noise_level
 
 
 def test_apply_medical_noise_clamps_high_noise_and_out_of_range_inputs() -> None:
-    clean_np = np.full((64, 64, 3), 0.98, dtype=np.float32)
-    noisy_np, ntype = apply_medical_noise(clean_np, "ct", noise_level=2.5, rng=99)
-    assert ntype == "poisson_gaussian_motion"
-    assert float(noisy_np.min()) >= 0.0
-    assert float(noisy_np.max()) <= 1.0
+    clean_np = np.full((64, 64, 3), 1.5, dtype=np.float32)
+    clean_np[:32] = -0.5
+    noisy_high, ntype_high = apply_medical_noise(clean_np, "ct", noise_level=2.5, rng=99)
+    noisy_max, ntype_max = apply_medical_noise(clean_np, "ct", noise_level=1.0, rng=99)
+    assert ntype_high == "poisson_gaussian_motion"
+    assert ntype_max == "poisson_gaussian_motion"
+    assert float(noisy_high.min()) >= 0.0
+    assert float(noisy_high.max()) <= 1.0
+    assert np.array_equal(noisy_high, noisy_max)
+
+    # Regression I4: CT noise_type omits motion blur label when 0 < noise_level < 0.25
+    mid = np.full((64, 64, 3), 0.5, dtype=np.float32)
+    _, ntype_low_ct = apply_medical_noise(mid, "ct", noise_level=0.15, rng=11)
+    _, ntype_mid_ct = apply_medical_noise(mid, "ct", noise_level=0.25, rng=11)
+    assert ntype_low_ct == "poisson_gaussian"
+    assert ntype_mid_ct == "poisson_gaussian_motion"
 
 
 def test_apply_medical_noise_deterministic_seeding() -> None:
@@ -155,14 +166,23 @@ def test_balanced_medjepa_dataset_with_mocked_medmnist(monkeypatch: pytest.Monke
     assert len(ds) == 18
 
     counts = {"xray": 0, "ct": 0, "mri": 0}
+    ep0_noisy = []
     for i in range(len(ds)):
         noisy, clean, mod = ds[i]
         counts[mod] += 1
+        ep0_noisy.append(noisy)
         assert noisy.shape == (3, 224, 224)
         assert clean.shape == (3, 224, 224)
         assert noisy.dtype == torch.float32
         assert clean.dtype == torch.float32
         assert 0.0 <= float(noisy.min()) <= float(noisy.max()) <= 1.0
         assert 0.0 <= float(clean.min()) <= float(clean.max()) <= 1.0
+        assert torch.mean(torch.abs(noisy - clean)).item() > 0.0
 
     assert counts == {"xray": 6, "ct": 6, "mri": 6}
+
+    # Regression B2: set_epoch() updates shared epoch tensor and produces distinct epoch samples
+    ds.set_epoch(1)
+    assert int(ds._epoch_tensor.item()) == 1
+    ep1_noisy = [ds[i][0] for i in range(len(ds))]
+    assert any(not torch.allclose(a, b) for a, b in zip(ep0_noisy, ep1_noisy))

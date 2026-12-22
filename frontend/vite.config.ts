@@ -11,8 +11,10 @@ export default defineConfig({
       "/api": {
         target: "http://127.0.0.1:8000",
         changeOrigin: true,
-        timeout: 180000,
-        proxyTimeout: 180000,
+        // Keep proxy timeout slightly above client ANALYZE_TIMEOUT_MS (180s) so
+        // client-side AbortSignal.timeout fires deterministically instead of racing a proxy 504.
+        timeout: 190000,
+        proxyTimeout: 190000,
       },
     },
   },

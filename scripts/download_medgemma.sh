@@ -2,8 +2,46 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Load key=value pairs from .env without overriding already-set environment variables
+# and without executing arbitrary shell syntax.
+load_dotenv_defaults() {
+  local env_file="$1"
+  [[ -f "${env_file}" ]] || return 0
+  local line key val
+  while IFS= read -r line || [[ -n "${line}" ]]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    [[ -z "${line}" || "${line}" == \#* ]] && continue
+    if [[ "${line}" == export[[:space:]]* ]]; then
+      line="${line#export}"
+      line="${line#"${line%%[![:space:]]*}"}"
+    fi
+    [[ "${line}" != *=* ]] && continue
+    key="${line%%=*}"
+    val="${line#*=}"
+    key="${key%"${key##*[![:space:]]}"}"
+    val="${val#"${val%%[![:space:]]*}"}"
+    if [[ "${val}" == \"* ]]; then
+      val="${val#\"}"
+      val="${val%%\"*}"
+    elif [[ "${val}" == \'* ]]; then
+      val="${val#\'}"
+      val="${val%%\'*}"
+    else
+      val="${val%%#*}"
+      val="${val%"${val##*[![:space:]]}"}"
+    fi
+    if [[ "${key}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] && [[ -z "${!key+x}" ]]; then
+      export "${key}=${val}"
+    fi
+  done < "${env_file}"
+}
+
+load_dotenv_defaults "${ROOT_DIR}/.env"
+
 OUT_DIR="${MEDGEMMA_OUT_DIR:-${ROOT_DIR}/models/medgemma}"
 VARIANT="${MEDGEMMA_VARIANT:-2}"
+MIN_BYTES=$((100 * 1024 * 1024))
 
 mkdir -p "${OUT_DIR}"
 
@@ -20,35 +58,74 @@ else
   exit 1
 fi
 
+verify_gguf_file() {
+  local filepath="$1"
+  [[ -f "${filepath}" ]] || return 1
+
+  local size_bytes
+  size_bytes="$(stat -c %s "${filepath}")"
+  if (( size_bytes <= MIN_BYTES )); then
+    return 1
+  fi
+
+  local magic
+  magic="$(head -c 4 "${filepath}" | tr -dc 'A-Za-z0-9')"
+  [[ "${magic}" == "GGUF" ]] || return 1
+  return 0
+}
+
 download_and_verify() {
   local filename="$1"
   local url="https://huggingface.co/${HF_REPO}/resolve/main/${filename}"
   local dest="${OUT_DIR}/${filename}"
+  local part="${dest}.part"
 
-  echo "Downloading ${filename} from ${HF_REPO} -> ${dest}"
-  curl -C - -fL --retry 3 --retry-delay 5 -o "${dest}" "${url}"
+  if verify_gguf_file "${dest}"; then
+    local existing_bytes existing_mb
+    existing_bytes="$(stat -c %s "${dest}")"
+    existing_mb=$((existing_bytes / 1024 / 1024))
+    echo "Already present and verified: ${dest} (${existing_mb} MiB, magic=GGUF); skipping download."
+    return 0
+  fi
 
-  if [[ ! -f "${dest}" ]]; then
-    echo "ERROR: Downloaded file not found: ${dest}" >&2
+  local -a auth_args=()
+  if [[ -n "${HF_TOKEN:-}" ]]; then
+    auth_args=(-H "Authorization: Bearer ${HF_TOKEN}")
+  fi
+
+  echo "Downloading ${filename} from ${HF_REPO} -> ${part}"
+  local curl_rc=0
+  if [[ -f "${part}" ]]; then
+    curl -C - -fL --retry 3 --retry-delay 5 "${auth_args[@]}" -o "${part}" "${url}" || curl_rc=$?
+    if (( curl_rc == 22 || curl_rc == 33 )); then
+      echo "WARN: Resumed download returned HTTP/range error (rc=${curl_rc}); restarting clean download..." >&2
+      rm -f "${part}"
+      curl_rc=0
+      curl -fL --retry 3 --retry-delay 5 "${auth_args[@]}" -o "${part}" "${url}" || curl_rc=$?
+    fi
+  else
+    curl -fL --retry 3 --retry-delay 5 "${auth_args[@]}" -o "${part}" "${url}" || curl_rc=$?
+  fi
+
+  if (( curl_rc != 0 )); then
+    echo "ERROR: Failed to download ${url} (curl exit ${curl_rc})." >&2
+    exit "${curl_rc}"
+  fi
+
+  if ! verify_gguf_file "${part}"; then
+    local bad_size=0
+    if [[ -f "${part}" ]]; then
+      bad_size="$(stat -c %s "${part}")"
+    fi
+    echo "ERROR: Downloaded file failed size/GGUF verification (${part}, ${bad_size} bytes); removing corrupt artifact." >&2
+    rm -f "${part}"
     exit 1
   fi
 
-  local size_bytes
+  mv -f "${part}" "${dest}"
+  local size_bytes size_mb
   size_bytes="$(stat -c %s "${dest}")"
-  local min_bytes=$((100 * 1024 * 1024))
-  if (( size_bytes <= min_bytes )); then
-    echo "ERROR: ${dest} is too small (${size_bytes} bytes <= ${min_bytes} bytes)." >&2
-    exit 1
-  fi
-
-  local magic
-  magic="$(head -c 4 "${dest}" | tr -dc 'A-Za-z0-9')"
-  if [[ "${magic}" != "GGUF" ]]; then
-    echo "ERROR: ${dest} does not have valid GGUF magic header (got '${magic}')." >&2
-    exit 1
-  fi
-
-  local size_mb=$((size_bytes / 1024 / 1024))
+  size_mb=$((size_bytes / 1024 / 1024))
   echo "Verified ${dest}: ${size_mb} MiB (${size_bytes} bytes), magic=GGUF"
 }
 

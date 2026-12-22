@@ -47,8 +47,9 @@ class _FakeIJepaBackbone(nn.Module):
         # (B, 3, 224, 224) -> (B, 3, 16, 16) -> (B, 256, 3)
         pooled = self.pool(pixel_values.float()).permute(0, 2, 3, 1).reshape(b, 256, 3)
         h = self.in_proj(pooled)
-        attn = self.encoder.layers[31].attention
-        h = attn.q_proj(h) + 0.1 * attn.k_proj(h) + 0.1 * attn.v_proj(h)
+        for idx in (28, 29, 30, 31):
+            attn = self.encoder.layers[idx].attention
+            h = h + 0.1 * (attn.q_proj(h) + 0.1 * attn.k_proj(h) + 0.1 * attn.v_proj(h))
         tokens = self.out_proj(h).to(dtype=pixel_values.dtype)
         return SimpleNamespace(last_hidden_state=tokens)
 
@@ -104,6 +105,7 @@ def test_resolve_last4_lora_targets_supports_v5_and_legacy_naming(pattern: str) 
 
 
 def test_restorer_and_loss_with_mocked_ijepa(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify forward, encode_latents(restored), backward grad flow, and fresh checkpoint reload."""
     monkeypatch.setattr(
         "ml.model.IJepaModel.from_pretrained",
         classmethod(lambda cls, *args, **kwargs: _FakeIJepaBackbone()),
@@ -113,12 +115,15 @@ def test_restorer_and_loss_with_mocked_ijepa(monkeypatch: pytest.MonkeyPatch) ->
     noisy = torch.rand(1, 3, 224, 224, dtype=torch.float32)
     clean = torch.rand(1, 3, 224, 224, dtype=torch.float32)
 
-    restored, latent_restored = model(noisy)
+    restored, noisy_tokens = model(noisy)
+    latent_restored, _ = model.encode_latents(restored)
     latent_clean = model.encode_teacher_latents(clean)
 
     assert restored.shape == (1, 3, 224, 224)
+    assert noisy_tokens.shape == (1, 256, 1280)
     assert latent_restored.shape == (1, 256, 1280)
     assert latent_clean.shape == (1, 256, 1280)
+    assert latent_clean.requires_grad is False
 
     loss_fn = RestorationLoss()
     total_loss, stats = loss_fn(restored, clean, latent_restored, latent_clean)
@@ -126,12 +131,31 @@ def test_restorer_and_loss_with_mocked_ijepa(monkeypatch: pytest.MonkeyPatch) ->
     assert total_loss.item() > 0.0
     assert set(stats) == {"loss_total", "loss_l1", "loss_ssim", "loss_latent", "ssim"}
 
+    # Verify gradients reach LoRA adapters and decoder while base encoder stays frozen
+    total_loss.backward()
+    lora_grads = [p.grad for n, p in model.encoder.named_parameters() if p.requires_grad]
+    frozen_grads = [p.grad for _, p in model.encoder.named_parameters() if not p.requires_grad]
+    decoder_grads = [p.grad for p in model.decoder.parameters() if p.requires_grad]
+    assert lora_grads and any(g is not None and g.abs().sum().item() > 0.0 for g in lora_grads)
+    assert decoder_grads and all(g is not None for g in decoder_grads)
+    assert all(g is None for g in frozen_grads)
+
     ssim_identical = differentiable_ssim(clean, clean)
     assert torch.isclose(ssim_identical, torch.tensor(1.0), atol=1e-4)
 
+    # Regression B1: differentiable_ssim must stay FP32 (~1.0) even inside bf16 autocast
+    with torch.amp.autocast("cpu", dtype=torch.bfloat16):
+        ssim_in_bf16 = differentiable_ssim(clean, clean)
+    assert torch.isclose(ssim_in_bf16, torch.tensor(1.0), atol=1e-4)
+
+    # Mutate decoder head, export, and verify a fresh MedJepaRestorer reproduces the exact weights
+    with torch.no_grad():
+        model.decoder.final_conv.bias.fill_(0.05)
     state = model.export_trainable_state()
     assert "lora_state_dict" in state and "decoder_state_dict" in state and "config" in state
-    model.load_trainable_state(state)
+    reloaded = MedJepaRestorer(encoder_dtype=torch.float32, local_files_only=True)
+    reloaded.load_trainable_state(state)
+    assert torch.allclose(reloaded.decoder.final_conv.bias, torch.full_like(reloaded.decoder.final_conv.bias, 0.05))
 
 
 def test_ijepa_enhancer_lifecycle_and_errors(
