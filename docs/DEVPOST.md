@@ -58,6 +58,8 @@ MedJEPA is an end-to-end local web application and REST API that transforms nois
   - **Chest X-Ray (`PneumoniaMNIST + ChestMNIST`, Poisson-Gaussian):** `20.84 → 33.91 dB` (**+13.07 dB** PSNR), `0.2600 → 0.9027` (**+0.6427** SSIM)
   - **Abdominal CT (`OrganA + OrganC + OrganS`, Poisson-Gaussian + Motion):** `22.42 → 32.95 dB` (**+10.54 dB** PSNR), `0.3904 → 0.8999` (**+0.5094** SSIM)
   - **Grand Mean (Macro Avg):** `21.66 → 33.21 dB` (**+11.55 dB** PSNR) and `0.3510 → 0.9006` (**+0.5496** SSIM)
+- **Out-of-Distribution Clinical Benchmark (`eltorio/ROCOv2-radiology`, 18 Real PubMed Central Scans):**
+  - Zero-shot on unseen PMC clinical anatomies at `noise_level=0.45`: **+4.07 dB PSNR** (`21.56 → 25.63 dB`) and **+0.2170 SSIM** (`0.3843 → 0.6012`), cutting MedGemma 2's noise/degraded-quality limitation flags by **57%** (`14/18 [77.8%] → 6/18 [33.3%]`, and `6/6 → 1/6` on MRI) with **100% (36/36)** valid structured JSON reports inside `4,918 MiB` peak VRAM. *(Lexical caption overlap remains roughly flat [`Term Recall 0.178 → 0.154`, `ROUGE-1 0.058 → 0.053`] because PMC captions contain clinical-history/post-op details not visible in a single uncontexted `224×224` slice.)*
 - **Rock-Solid 8 GB VRAM Footprint in Live E2E Runs (`scripts/e2e_verify.py`):**
   - **Stage 1 Peak:** `2033–2111 MiB` (~2.06 GiB) → **Post-S1 Unload:** `659–675 MiB`
   - **Stage 2 Peak:** `4878–4894 MiB` (~4.78 GiB) → **Post-S2 Unload:** `659–675 MiB`

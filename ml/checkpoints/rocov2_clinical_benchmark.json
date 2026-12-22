@@ -1,0 +1,1809 @@
+{
+  "evaluated_at": "2026-12-22T15:05:05.711374+00:00",
+  "dataset": "eltorio/ROCOv2-radiology",
+  "dataset_shard": "data/test-00000-of-00006.parquet",
+  "split": "test",
+  "checkpoint_path": "ml/checkpoints/ijepa_med_restorer.pt",
+  "medgemma_model": "medgemma-2-E4B-it-Q4_K_M",
+  "noise_level": 0.45,
+  "seed": 2026,
+  "n_cases_total": 18,
+  "vram_telemetry_mb": {
+    "baseline": 506.0,
+    "peak_stage1_ijepa": 2134.0,
+    "after_stage1_unload": 698.0,
+    "peak_stage2_medgemma": 4918.0,
+    "after_stage2_stop": 694.0
+  },
+  "timings_sec": {
+    "stage1_ijepa_sec": 6.05,
+    "stage2_medgemma_sec": 127.29,
+    "total_sec": 140.72
+  },
+  "overall": {
+    "n_cases": 18,
+    "psnr_noisy_mean": 21.559338888888888,
+    "psnr_enhanced_mean": 25.630383333333334,
+    "psnr_gain_mean": 4.071044444444444,
+    "ssim_noisy_mean": 0.3842666666666667,
+    "ssim_enhanced_mean": 0.60125,
+    "ssim_gain_mean": 0.21698333333333333,
+    "term_recall_noisy": 0.1779640599816038,
+    "term_recall_enhanced": 0.15436307519640854,
+    "term_recall_delta": -0.02360098478519531,
+    "term_f1_noisy": 0.07162114426680107,
+    "term_f1_enhanced": 0.062450687483010844,
+    "term_f1_delta": -0.009170456783790235,
+    "rouge1_f1_noisy": 0.05816550044511463,
+    "rouge1_f1_enhanced": 0.052759102202688195,
+    "rouge1_f1_delta": -0.005406398242426439,
+    "rougeL_f1_noisy": 0.05413499935579002,
+    "rougeL_f1_enhanced": 0.04648784369928684,
+    "rougeL_f1_delta": -0.00764715565650318,
+    "quality_limitation_rate_noisy": 0.7777777777777778,
+    "quality_limitation_rate_enhanced": 0.3333333333333333,
+    "quality_limitation_count_noisy": 14,
+    "quality_limitation_count_enhanced": 6,
+    "valid_json_rate_noisy": 1.0,
+    "valid_json_rate_enhanced": 1.0,
+    "mean_findings_noisy": 2.3333333333333335,
+    "mean_findings_enhanced": 2.388888888888889
+  },
+  "by_modality": {
+    "mri": {
+      "n_cases": 6,
+      "psnr_noisy_mean": 21.053316666666664,
+      "psnr_enhanced_mean": 26.113916666666665,
+      "psnr_gain_mean": 5.0606,
+      "ssim_noisy_mean": 0.3639333333333334,
+      "ssim_enhanced_mean": 0.5945166666666667,
+      "ssim_gain_mean": 0.23058333333333328,
+      "term_recall_noisy": 0.1893037518037518,
+      "term_recall_enhanced": 0.12878787878787878,
+      "term_recall_delta": -0.060515873015873016,
+      "term_f1_noisy": 0.06762826302658069,
+      "term_f1_enhanced": 0.05193938883271542,
+      "term_f1_delta": -0.01568887419386527,
+      "rouge1_f1_noisy": 0.054719016793320197,
+      "rouge1_f1_enhanced": 0.046107331821617525,
+      "rouge1_f1_delta": -0.00861168497170267,
+      "rougeL_f1_noisy": 0.042627513525346335,
+      "rougeL_f1_enhanced": 0.03250188964474678,
+      "rougeL_f1_delta": -0.010125623880599555,
+      "quality_limitation_rate_noisy": 1.0,
+      "quality_limitation_rate_enhanced": 0.16666666666666666,
+      "quality_limitation_count_noisy": 6,
+      "quality_limitation_count_enhanced": 1,
+      "valid_json_rate_noisy": 1.0,
+      "valid_json_rate_enhanced": 1.0,
+      "mean_findings_noisy": 2.3333333333333335,
+      "mean_findings_enhanced": 2.0
+    },
+    "xray": {
+      "n_cases": 6,
+      "psnr_noisy_mean": 21.325166666666668,
+      "psnr_enhanced_mean": 26.68043333333333,
+      "psnr_gain_mean": 5.355266666666665,
+      "ssim_noisy_mean": 0.31539999999999996,
+      "ssim_enhanced_mean": 0.5788666666666666,
+      "ssim_gain_mean": 0.2634666666666667,
+      "term_recall_noisy": 0.14812378167641324,
+      "term_recall_enhanced": 0.15601851851851853,
+      "term_recall_delta": 0.007894736842105269,
+      "term_f1_noisy": 0.06798212468226815,
+      "term_f1_enhanced": 0.056630131098216206,
+      "term_f1_delta": -0.011351993584051949,
+      "rouge1_f1_noisy": 0.05721763838494292,
+      "rouge1_f1_enhanced": 0.045943302387267904,
+      "rouge1_f1_delta": -0.011274335997675022,
+      "rougeL_f1_noisy": 0.05721763838494292,
+      "rougeL_f1_enhanced": 0.04073496905393457,
+      "rougeL_f1_delta": -0.016482669331008355,
+      "quality_limitation_rate_noisy": 1.0,
+      "quality_limitation_rate_enhanced": 0.6666666666666666,
+      "quality_limitation_count_noisy": 6,
+      "quality_limitation_count_enhanced": 4,
+      "valid_json_rate_noisy": 1.0,
+      "valid_json_rate_enhanced": 1.0,
+      "mean_findings_noisy": 2.0,
+      "mean_findings_enhanced": 2.3333333333333335
+    },
+    "ct": {
+      "n_cases": 6,
+      "psnr_noisy_mean": 22.299533333333333,
+      "psnr_enhanced_mean": 24.0968,
+      "psnr_gain_mean": 1.7972666666666666,
+      "ssim_noisy_mean": 0.47346666666666665,
+      "ssim_enhanced_mean": 0.6303666666666666,
+      "ssim_gain_mean": 0.1569,
+      "term_recall_noisy": 0.19646464646464648,
+      "term_recall_enhanced": 0.17828282828282827,
+      "term_recall_delta": -0.018181818181818177,
+      "term_f1_noisy": 0.07925304509155441,
+      "term_f1_enhanced": 0.07878254251810093,
+      "term_f1_delta": -0.00047050257345347793,
+      "rouge1_f1_noisy": 0.06255984615708075,
+      "rouge1_f1_enhanced": 0.06622667239917913,
+      "rouge1_f1_delta": 0.0036668262420983754,
+      "rougeL_f1_noisy": 0.06255984615708075,
+      "rougeL_f1_enhanced": 0.06622667239917913,
+      "rougeL_f1_delta": 0.0036668262420983754,
+      "quality_limitation_rate_noisy": 0.3333333333333333,
+      "quality_limitation_rate_enhanced": 0.16666666666666666,
+      "quality_limitation_count_noisy": 2,
+      "quality_limitation_count_enhanced": 1,
+      "valid_json_rate_noisy": 1.0,
+      "valid_json_rate_enhanced": 1.0,
+      "mean_findings_noisy": 2.6666666666666665,
+      "mean_findings_enhanced": 2.8333333333333335
+    }
+  },
+  "qualitative_examples": [
+    {
+      "modality": "mri",
+      "image_id": "ROCOv2_2023_test_000321",
+      "ground_truth_caption": "Hyperintense areas are seen in the pons and both middle cerebellar peduncles (RT >LT) on FLAIR images FLAIR - fluid attenuated inversion recovery,\u00a0RT - right, LT - left",
+      "image_metrics": {
+        "psnr_noisy": 19.7815,
+        "psnr_enhanced": 31.21,
+        "psnr_gain": 11.4285,
+        "ssim_noisy": 0.1937,
+        "ssim_enhanced": 0.7022,
+        "ssim_gain": 0.5085000000000001
+      },
+      "noisy_summary": "The image presents a low-resolution, noisy MRI scan, likely of the head or brain region. Visible structures are indistinct due to significant noise and low contrast.",
+      "noisy_quality": "The image quality is poor, characterized by high levels of noise and low contrast. Edge sharpness is significantly degraded, and artifacts are present throughout the field of view.",
+      "noisy_quality_limited": true,
+      "noisy_term_recall": 0.0,
+      "enhanced_summary": "The image displays a cross-sectional view of the head, likely a T2-weighted or similar MRI sequence. The central structure appears to be the brainstem or a portion of the cerebellum, with surrounding soft tissues visible. The overall image quality is adequate for basic structural identification.",
+      "enhanced_quality": "The image appears to be a denoised or restored scan, exhibiting relatively low noise levels. Contrast between different tissue types is discernible, and edge sharpness is acceptable for this resolution.",
+      "enhanced_quality_limited": false,
+      "enhanced_term_recall": 0.07142857142857142
+    },
+    {
+      "modality": "xray",
+      "image_id": "ROCOv2_2023_test_001416",
+      "ground_truth_caption": "Plain radiograph at 3 years after surgery shows no signs of bone absorption or implant loosening.",
+      "image_metrics": {
+        "psnr_noisy": 22.367,
+        "psnr_enhanced": 23.4742,
+        "psnr_gain": 1.1071999999999989,
+        "ssim_noisy": 0.3486,
+        "ssim_enhanced": 0.4067,
+        "ssim_gain": 0.058099999999999985
+      },
+      "noisy_summary": "The image displays a pelvic region, including the hip joints and surrounding bones. The overall image quality is poor due to significant noise and low contrast, making detailed anatomical assessment challenging.",
+      "noisy_quality": "The image exhibits high levels of noise and low contrast, which significantly degrades the visibility of fine anatomical details. Edge sharpness is poor, and there are visible artifacts throughout the scan.",
+      "noisy_quality_limited": true,
+      "noisy_term_recall": 0.125,
+      "enhanced_summary": "The image displays a frontal view of the pelvic region, including the hip joints and lower lumbar spine. The overall image quality is adequate for basic structural observation, though the resolution is limited.",
+      "enhanced_quality": "The image is relatively clean with minimal noise, suggesting a successful denoising process. Contrast is sufficient to delineate major bony structures, and edge sharpness is acceptable for this resolution.",
+      "enhanced_quality_limited": false,
+      "enhanced_term_recall": 0.125
+    },
+    {
+      "modality": "ct",
+      "image_id": "ROCOv2_2023_test_001298",
+      "ground_truth_caption": "Immediate postreduction coronal CT image showing realignment of the ankle and subtalar joints with fracturing of the posterolateral fibula.",
+      "image_metrics": {
+        "psnr_noisy": 22.195,
+        "psnr_enhanced": 23.6279,
+        "psnr_gain": 1.4329,
+        "ssim_noisy": 0.5392,
+        "ssim_enhanced": 0.5369,
+        "ssim_gain": -0.0022999999999999687
+      },
+      "noisy_summary": "The image displays a cross-sectional view of the lower leg, likely a CT scan. Visible structures include the tibia and fibula, along with surrounding soft tissues. The overall image quality is poor due to significant noise and low contrast.",
+      "noisy_quality": "The image exhibits high levels of noise, which obscures fine details. Contrast is low, and edge sharpness is poor. There are no obvious artifacts, but the overall quality is suboptimal for detailed analysis.",
+      "noisy_quality_limited": true,
+      "noisy_term_recall": 0.18181818181818182,
+      "enhanced_summary": "The image displays a coronal view of the lower extremities, focusing on the ankle and foot region. The structures appear relatively clear, though the resolution is limited by the 224x224 pixel size.",
+      "enhanced_quality": "The image quality is adequate for basic anatomical identification, with minimal visible noise. Edge sharpness is acceptable given the low resolution.",
+      "enhanced_quality_limited": false,
+      "enhanced_term_recall": 0.36363636363636365
+    }
+  ],
+  "cases": [
+    {
+      "image_id": "ROCOv2_2023_test_000090",
+      "modality": "mri",
+      "caption": "T2 head and neck MRI in sagittal view showing isointense mass in the submandibular region suggesting ectopic thymus (red arrow).",
+      "cui": [
+        "C0024485"
+      ],
+      "orig_size": [
+        750,
+        819
+      ],
+      "noise_type": "rician",
+      "image_metrics": {
+        "psnr_noisy": 21.8767,
+        "psnr_enhanced": 22.915,
+        "psnr_gain": 1.0382999999999996,
+        "ssim_noisy": 0.4763,
+        "ssim_enhanced": 0.4938,
+        "ssim_gain": 0.017500000000000016
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "ectopic",
+          "head",
+          "isointense",
+          "mass",
+          "mri",
+          "neck",
+          "sagittal",
+          "submandibular",
+          "suggest",
+          "t2",
+          "thymu"
+        ],
+        "noisy": {
+          "term_recall": 0.2727272727272727,
+          "term_precision": 0.08333333333333333,
+          "term_f1": 0.1276595744680851,
+          "matched_terms": [
+            "head",
+            "mri",
+            "neck"
+          ],
+          "rouge1_f1": 0.1,
+          "rougeL_f1": 0.06666666666666667,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.45
+        },
+        "enhanced": {
+          "term_recall": 0.2727272727272727,
+          "term_precision": 0.08571428571428572,
+          "term_f1": 0.13043478260869562,
+          "matched_terms": [
+            "head",
+            "mri",
+            "t2"
+          ],
+          "rouge1_f1": 0.12244897959183672,
+          "rougeL_f1": 0.08163265306122448,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.14
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image presents a low-resolution, noisy MRI scan, likely of the head or neck region. Visible structures include parts of the skull, brain tissue, and possibly some vascular structures. The overall readability is poor due to significant noise and low contrast.",
+          "findings": [
+            "Presence of brain parenchyma and skull vault.",
+            "Visible vascular structures, possibly including major arteries or veins."
+          ],
+          "image_quality_assessment": "The image quality is poor, characterized by high levels of noise and low contrast. Edge sharpness is diminished, and there are visible artifacts that obscure fine anatomical details.",
+          "anatomical_observations": "The image shows a cross-section of the head, with the skull visible as a bright outer layer. Internal brain structures are present but poorly defined due to noise.",
+          "recommended_follow_up": "Clinical correlation with patient history and comparison with higher-resolution scans are recommended for definitive interpretation.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings. This analysis is for educational purposes only."
+        },
+        "enhanced": {
+          "summary": "The image displays a cross-sectional view of the head, likely a T2-weighted MRI, showing the brain parenchyma and surrounding structures. The overall scan appears relatively clear, with discernible anatomical features.",
+          "findings": [
+            "The cerebral hemispheres are visible, with some degree of internal structure differentiation.",
+            "The ventricles appear as dark areas within the brain tissue."
+          ],
+          "image_quality_assessment": "The image quality is adequate for a 224x224 resolution scan, with reasonable contrast between different tissue types. There is minimal visible noise or significant artifacts.",
+          "anatomical_observations": "The frontal and parietal lobes are visible, along with the temporal lobes. The skull vault is partially visible, and the brainstem is present.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging sequences is recommended for definitive interpretation.",
+          "confidence_note": "The assessment is based on a low-resolution (224x224) image, which may limit the detection of subtle findings. The image is also a research-derived restoration, which may introduce artifacts."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_000321",
+      "modality": "mri",
+      "caption": "Hyperintense areas are seen in the pons and both middle cerebellar peduncles (RT >LT) on FLAIR images FLAIR - fluid attenuated inversion recovery,\u00a0RT - right, LT - left",
+      "cui": [
+        "C0024485"
+      ],
+      "orig_size": [
+        750,
+        802
+      ],
+      "noise_type": "rician",
+      "image_metrics": {
+        "psnr_noisy": 19.7815,
+        "psnr_enhanced": 31.21,
+        "psnr_gain": 11.4285,
+        "ssim_noisy": 0.1937,
+        "ssim_enhanced": 0.7022,
+        "ssim_gain": 0.5085000000000001
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "attenuat",
+          "cerebellar",
+          "flair",
+          "fluid",
+          "hyperintense",
+          "inversion",
+          "left",
+          "lt",
+          "middle",
+          "peduncl",
+          "pons",
+          "recovery",
+          "right",
+          "rt"
+        ],
+        "noisy": {
+          "term_recall": 0.0,
+          "term_precision": 0.0,
+          "term_f1": 0.0,
+          "matched_terms": [],
+          "rouge1_f1": 0.0,
+          "rougeL_f1": 0.0,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.18
+        },
+        "enhanced": {
+          "term_recall": 0.07142857142857142,
+          "term_precision": 0.029411764705882353,
+          "term_f1": 0.041666666666666664,
+          "matched_terms": [
+            "pons"
+          ],
+          "rouge1_f1": 0.031746031746031744,
+          "rougeL_f1": 0.031746031746031744,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.44
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image presents a low-resolution, noisy MRI scan, likely of the head or brain region. Visible structures are indistinct due to significant noise and low contrast.",
+          "findings": [
+            "The central region appears as a somewhat defined mass or structure, possibly representing the brainstem or a large vascular structure.",
+            "Peripheral structures are poorly delineated due to high noise levels."
+          ],
+          "image_quality_assessment": "The image quality is poor, characterized by high levels of noise and low contrast. Edge sharpness is significantly degraded, and artifacts are present throughout the field of view.",
+          "anatomical_observations": "The image appears to show a cross-section of the head, with a central structure that could be the brainstem or a large vessel. The boundaries of the skull and other surrounding tissues are not clearly visible.",
+          "recommended_follow_up": "Clinical correlation with patient history and comparison with higher-resolution, processed images is necessary for any meaningful interpretation.",
+          "confidence_note": "Confidence is low due to the 224x224 resolution, the presence of significant noise, and the lack of clear anatomical landmarks."
+        },
+        "enhanced": {
+          "summary": "The image displays a cross-sectional view of the head, likely a T2-weighted or similar MRI sequence. The central structure appears to be the brainstem or a portion of the cerebellum, with surrounding soft tissues visible. The overall image quality is adequate for basic structural identification.",
+          "findings": [
+            "The central structure shows a relatively uniform signal intensity.",
+            "Surrounding tissues appear as darker regions, consistent with normal anatomical boundaries."
+          ],
+          "image_quality_assessment": "The image appears to be a denoised or restored scan, exhibiting relatively low noise levels. Contrast between different tissue types is discernible, and edge sharpness is acceptable for this resolution.",
+          "anatomical_observations": "The image shows a central brain structure, possibly the pons or cerebellum, with surrounding cranial soft tissues. The boundaries of these structures are visible.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging sequences is necessary for definitive interpretation. Higher-resolution imaging may be required for detailed structural analysis.",
+          "confidence_note": "The assessment is based on a 224x224 resolution image, which is limited in detail. The image may be a synthetic or research-derived reconstruction, and its clinical utility is limited."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_000739",
+      "modality": "mri",
+      "caption": "Axial T2-weighted follow-up MR image 1 month after onset. This MR image reveals chronic sinusitis of the right greater wing, which is filled with mucosa and fluid (arrowheads), and the ethmoid sinus, which has thick mucosa (arrows).",
+      "cui": [
+        "C0024485"
+      ],
+      "orig_size": [
+        690,
+        706
+      ],
+      "noise_type": "rician",
+      "image_metrics": {
+        "psnr_noisy": 20.5169,
+        "psnr_enhanced": 28.5564,
+        "psnr_gain": 8.0395,
+        "ssim_noisy": 0.3073,
+        "ssim_enhanced": 0.695,
+        "ssim_gain": 0.38769999999999993
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "axial",
+          "chronic",
+          "ethmoid",
+          "fill",
+          "fluid",
+          "greater",
+          "mr",
+          "mucosa",
+          "onset",
+          "right",
+          "sinu",
+          "sinusiti",
+          "t2",
+          "thick",
+          "weight",
+          "wing"
+        ],
+        "noisy": {
+          "term_recall": 0.0,
+          "term_precision": 0.0,
+          "term_f1": 0.0,
+          "matched_terms": [],
+          "rouge1_f1": 0.0,
+          "rougeL_f1": 0.0,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.07
+        },
+        "enhanced": {
+          "term_recall": 0.0,
+          "term_precision": 0.0,
+          "term_f1": 0.0,
+          "matched_terms": [],
+          "rouge1_f1": 0.0,
+          "rougeL_f1": 0.0,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.49
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image presents a low-resolution, noisy MRI scan, likely of a head or neck region. Visible structures are obscured by significant noise and low contrast, making detailed anatomical identification challenging.",
+          "findings": [
+            "Presence of a central structure, possibly a vascular or neural bundle, with indistinct borders.",
+            "General blurring of surrounding tissues due to high noise levels."
+          ],
+          "image_quality_assessment": "The image quality is poor, characterized by high levels of random noise and low contrast. Edge sharpness is significantly degraded, and artifacts are present throughout the field of view.",
+          "anatomical_observations": "The image appears to show a cross-section of a head or neck region, with some indistinct structures resembling brain tissue or major vessels. Boundaries are not clearly defined.",
+          "recommended_follow_up": "Clinical correlation with patient history and comparison with higher-resolution, processed images is recommended for definitive interpretation.",
+          "confidence_note": "Confidence is limited due to the low resolution (224x224), high noise, and the synthetic/research context of the input image."
+        },
+        "enhanced": {
+          "summary": "The image presents a high-resolution, denoised MRI slice, likely of the brain or head region. Visible structures include the central midline structures and surrounding brain tissue. The overall scan readability is good, with clear delineation of major anatomical features.",
+          "findings": [
+            "The central midline structures, including the falx cerebri and ventricles, are visible.",
+            "The surrounding brain parenchyma appears relatively uniform in signal intensity."
+          ],
+          "image_quality_assessment": "The image quality is high, with minimal noise and sharp edges. The denoising process appears effective, enhancing contrast and reducing artifacts.",
+          "anatomical_observations": "The image shows a cross-section of the head, with the midline structures clearly defined. The surrounding brain tissue is visible, though specific subcortical structures are less distinct at this resolution.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging sequences is recommended for definitive interpretation. Higher-resolution imaging may be necessary for detailed structural analysis.",
+          "confidence_note": "The assessment is based on a 224x224 resolution image, which is limited in its ability to detect subtle pathologies. The image is a research-grade reconstruction, and clinical interpretation should be performed by a qualified radiologist."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_000897",
+      "modality": "mri",
+      "caption": "MRI of thoracic spine shows abnormal T2 signaling at the level of T3.",
+      "cui": [
+        "C0024485"
+      ],
+      "orig_size": [
+        750,
+        750
+      ],
+      "noise_type": "rician",
+      "image_metrics": {
+        "psnr_noisy": 21.9043,
+        "psnr_enhanced": 23.2369,
+        "psnr_gain": 1.3325999999999993,
+        "ssim_noisy": 0.4723,
+        "ssim_enhanced": 0.5053,
+        "ssim_gain": 0.032999999999999974
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "abnormal",
+          "chest",
+          "mri",
+          "signal",
+          "spine",
+          "t2",
+          "t3"
+        ],
+        "noisy": {
+          "term_recall": 0.5714285714285714,
+          "term_precision": 0.1111111111111111,
+          "term_f1": 0.18604651162790697,
+          "matched_terms": [
+            "chest",
+            "mri",
+            "spine",
+            "t2"
+          ],
+          "rouge1_f1": 0.1568627450980392,
+          "rougeL_f1": 0.1176470588235294,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.42
+        },
+        "enhanced": {
+          "term_recall": 0.42857142857142855,
+          "term_precision": 0.08333333333333333,
+          "term_f1": 0.13953488372093023,
+          "matched_terms": [
+            "mri",
+            "signal",
+            "t2"
+          ],
+          "rouge1_f1": 0.12244897959183672,
+          "rougeL_f1": 0.08163265306122448,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.15
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image presents a cross-sectional view of the chest, likely a T2-weighted MRI sequence. Visible structures include the heart, lungs, and major blood vessels. The overall image quality is poor due to significant noise and low resolution.",
+          "findings": [
+            "The heart appears as a central structure with some internal detail.",
+            "The lungs are visible as dark areas surrounding the heart and vessels."
+          ],
+          "image_quality_assessment": "The image is characterized by high levels of noise, which obscures fine anatomical details. Contrast is low, and edge sharpness is poor. There are no obvious major artifacts, but the overall quality is suboptimal for detailed analysis.",
+          "anatomical_observations": "The heart is located centrally, with the lungs occupying the lateral portions of the thoracic cavity. The thoracic spine is visible at the bottom of the image.",
+          "recommended_follow_up": "For clinical interpretation, a higher-resolution scan with improved signal-to-noise ratio is recommended. Correlation with clinical history is essential.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings. This analysis is for educational purposes only."
+        },
+        "enhanced": {
+          "summary": "The image displays a cross-sectional view of the head, likely a T2-weighted MRI sequence. The central structure appears to be the brain, with visible ventricles and surrounding brain tissue. The overall image quality is adequate for basic structural observation.",
+          "findings": [
+            "The brain parenchyma appears relatively homogeneous in signal intensity.",
+            "The ventricles are visible as dark, fluid-filled spaces within the brain."
+          ],
+          "image_quality_assessment": "The image is relatively clean with minimal visible noise. Contrast between different tissue types is discernible, and edge sharpness is acceptable for this resolution.",
+          "anatomical_observations": "The primary anatomical region is the brain, with visible cortical folds and underlying white matter. The skull and surrounding scalp are also visible.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging sequences is recommended for definitive interpretation.",
+          "confidence_note": "The assessment is based on a low-resolution (224x224) image, which may limit the detection of subtle pathologies. The image is also a restored/denoised version, which may introduce artifacts."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001094",
+      "modality": "mri",
+      "caption": "Magnetic resonance imaging showing a large ovarian tumor (arrows) on the right side of the pelvis.",
+      "cui": [
+        "C0024485"
+      ],
+      "orig_size": [
+        544,
+        589
+      ],
+      "noise_type": "rician",
+      "image_metrics": {
+        "psnr_noisy": 21.3813,
+        "psnr_enhanced": 23.035,
+        "psnr_gain": 1.6537000000000006,
+        "ssim_noisy": 0.4415,
+        "ssim_enhanced": 0.4763,
+        "ssim_gain": 0.0348
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "mri",
+          "ovarian",
+          "pelvi",
+          "right",
+          "side",
+          "tumor"
+        ],
+        "noisy": {
+          "term_recall": 0.16666666666666666,
+          "term_precision": 0.02564102564102564,
+          "term_f1": 0.044444444444444446,
+          "matched_terms": [
+            "right"
+          ],
+          "rouge1_f1": 0.03508771929824562,
+          "rougeL_f1": 0.03508771929824562,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 4,
+          "latency_s": 3.9
+        },
+        "enhanced": {
+          "term_recall": 0.0,
+          "term_precision": 0.0,
+          "term_f1": 0.0,
+          "matched_terms": [],
+          "rouge1_f1": 0.0,
+          "rougeL_f1": 0.0,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.06
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image presents a cross-sectional view of the abdomen, showing various internal organs. The overall image quality is poor due to significant noise and low contrast, making detailed anatomical assessment challenging.",
+          "findings": [
+            "The liver appears as a large, relatively homogeneous structure in the upper right quadrant.",
+            "The stomach is visible in the upper left quadrant, appearing somewhat distended.",
+            "The kidneys are visible in the lower posterior region, though their details are obscured by noise.",
+            "The spine is visible in the posterior midline."
+          ],
+          "image_quality_assessment": "The image is characterized by high levels of noise, which obscures fine details and reduces contrast. Edge sharpness is poor, and there are visible artifacts that may be related to the acquisition process or the low resolution.",
+          "anatomical_observations": "The abdominal cavity is visible, with the liver, stomach, and kidneys as primary organs. The spine is visible in the posterior aspect of the image.",
+          "recommended_follow_up": "For a definitive diagnosis, a higher-resolution MRI scan with improved signal-to-noise ratio is recommended. Clinical correlation with patient history and other imaging modalities is essential.",
+          "confidence_note": "The assessment is based on a low-resolution (224x224) image, which limits the ability to detect subtle abnormalities. The findings are preliminary and should not be used for clinical decision-making."
+        },
+        "enhanced": {
+          "summary": "The image displays a cross-sectional view of the lower abdomen, showing the pelvic region and surrounding structures. The scan appears relatively clear, with discernible anatomical landmarks.",
+          "findings": [
+            "The bladder is visible in the central lower portion of the image.",
+            "The pelvic bones and surrounding soft tissues are present."
+          ],
+          "image_quality_assessment": "The image quality is acceptable for a 224x224 resolution scan, with minimal visible noise. Contrast between different tissues is adequate, and edges appear reasonably sharp.",
+          "anatomical_observations": "The pelvic region is clearly visible, including the bladder, pelvic bones, and surrounding musculature. The lower abdominal wall is also apparent.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging modalities is recommended for definitive interpretation.",
+          "confidence_note": "The assessment is based on a low-resolution (224x224) image, which may limit the detection of subtle findings. The image is also noted as being restored/denoised, which can sometimes alter subtle details."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001340",
+      "modality": "mri",
+      "caption": "On axial MARS-STIR-MRI layering (black arrow) is detectable in the fluid accumulation",
+      "cui": [
+        "C0024485"
+      ],
+      "orig_size": [
+        597,
+        573
+      ],
+      "noise_type": "rician",
+      "image_metrics": {
+        "psnr_noisy": 20.8592,
+        "psnr_enhanced": 27.7302,
+        "psnr_gain": 6.870999999999999,
+        "ssim_noisy": 0.2925,
+        "ssim_enhanced": 0.6945,
+        "ssim_gain": 0.402
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "accumul",
+          "axial",
+          "detectable",
+          "fluid",
+          "layer",
+          "mars",
+          "mri",
+          "stir"
+        ],
+        "noisy": {
+          "term_recall": 0.125,
+          "term_precision": 0.029411764705882353,
+          "term_f1": 0.047619047619047616,
+          "matched_terms": [
+            "mri"
+          ],
+          "rouge1_f1": 0.03636363636363636,
+          "rougeL_f1": 0.03636363636363636,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.47
+        },
+        "enhanced": {
+          "term_recall": 0.0,
+          "term_precision": 0.0,
+          "term_f1": 0.0,
+          "matched_terms": [],
+          "rouge1_f1": 0.0,
+          "rougeL_f1": 0.0,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.78
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image presents a low-resolution, noisy MRI scan of a head region. A prominent, bright area is visible in the central portion, likely representing a lesion or a specific anatomical structure. Overall, the image quality is poor due to significant noise.",
+          "findings": [
+            "A large, hyperintense (bright) region is present in the central part of the brain.",
+            "The surrounding brain tissue appears relatively dark and indistinct."
+          ],
+          "image_quality_assessment": "The image exhibits high levels of noise and low contrast, making fine details difficult to discern. Edge sharpness is poor, and there are visible artifacts throughout the scan.",
+          "anatomical_observations": "The image shows a cross-section of the head, with the brain tissue occupying the central and upper portions. The boundaries of the brain are not clearly defined due to the low resolution and noise.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging modalities is necessary for accurate interpretation. A higher-resolution scan would be required for definitive diagnosis.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings. This analysis is for educational purposes only."
+        },
+        "enhanced": {
+          "summary": "The image displays a single, high-contrast structure against a dark background, likely representing a cross-section of a biological tissue or a synthetic object. The overall scan readability is high due to the denoising process, though the resolution is limited by the 224x224 pixel constraint.",
+          "findings": [
+            "A prominent, bright, irregularly shaped structure is visible in the center of the frame.",
+            "The surrounding tissue appears dark, suggesting a low signal intensity or a lack of contrast in the background."
+          ],
+          "image_quality_assessment": "The image quality is good for a 224x224 resolution, with minimal visible noise. Contrast is high between the central structure and the background, and edges appear relatively sharp.",
+          "anatomical_observations": "The image shows a single, large, bright structure that could represent a cross-section of a bone, a dense organ, or a synthetic implant. The surrounding area is dark and lacks clear anatomical detail.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging modalities is necessary for definitive interpretation. A higher-resolution review may be required to assess subtle features.",
+          "confidence_note": "Confidence is limited by the low resolution (224x224) and the synthetic nature of the image restoration process. This assessment is for educational purposes only."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_000326",
+      "modality": "xray",
+      "caption": "Anteroposterior radiograph of the hip demonstrating the cross oversign associated with acetabular retroversion. In the image the yellow line represents the anterior rim of the acetabulum, blue line reprents the posterior rim, and the red dot is the middle of the femoral head.",
+      "cui": [
+        "C1306645",
+        "C0023216",
+        "C1999039"
+      ],
+      "orig_size": [
+        700,
+        572
+      ],
+      "noise_type": "poisson_gaussian",
+      "image_metrics": {
+        "psnr_noisy": 20.0263,
+        "psnr_enhanced": 21.2074,
+        "psnr_gain": 1.1811000000000007,
+        "ssim_noisy": 0.2769,
+        "ssim_enhanced": 0.2978,
+        "ssim_gain": 0.02090000000000003
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "acetabular",
+          "acetabulum",
+          "anterior",
+          "anteroposterior",
+          "associat",
+          "cros",
+          "dot",
+          "femoral",
+          "head",
+          "hip",
+          "line",
+          "middle",
+          "oversign",
+          "posterior",
+          "reprent",
+          "represent",
+          "retroversion",
+          "rim",
+          "xray"
+        ],
+        "noisy": {
+          "term_recall": 0.05263157894736842,
+          "term_precision": 0.03225806451612903,
+          "term_f1": 0.039999999999999994,
+          "matched_terms": [
+            "xray"
+          ],
+          "rouge1_f1": 0.03225806451612904,
+          "rougeL_f1": 0.03225806451612904,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.12
+        },
+        "enhanced": {
+          "term_recall": 0.0,
+          "term_precision": 0.0,
+          "term_f1": 0.0,
+          "matched_terms": [],
+          "rouge1_f1": 0.0,
+          "rougeL_f1": 0.0,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 2.82
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image appears to be a low-resolution, noisy X-ray projection, likely of a pelvic region. Visible structures include the pelvic bones and some soft tissue shadows. Overall readability is poor due to significant noise and low contrast.",
+          "findings": [
+            "The pelvic bones are visible, though their details are obscured by noise.",
+            "Soft tissue shadows are present in the pelvic region."
+          ],
+          "image_quality_assessment": "The image exhibits high levels of noise and low contrast, which significantly degrades the sharpness of edges and obscures fine anatomical details. Artifacts are present, likely due to the low resolution and noise characteristics.",
+          "anatomical_observations": "The pelvic girdle, including the iliac wings and sacrum, is visible. The pubic symphysis is also discernible.",
+          "recommended_follow_up": "Clinical correlation with patient history and comparison with higher-resolution imaging is recommended for definitive interpretation.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the inherent noise in the input scan, which may obscure subtle findings."
+        },
+        "enhanced": {
+          "summary": "The image displays a pelvic region, including the lower abdomen and pelvic bones. The overall image quality appears adequate for a research-level assessment, with visible anatomical structures.",
+          "findings": [
+            "The pelvic bones (ilium, ischium, pubis) are visible.",
+            "The bladder appears to be present in the central pelvic region."
+          ],
+          "image_quality_assessment": "The image is a denoised scan with relatively good contrast and edge sharpness. There are no obvious artifacts or significant noise patterns.",
+          "anatomical_observations": "The pelvic girdle is clearly visible, including the iliac wings and the pubic symphysis. The lower abdominal region is also present.",
+          "recommended_follow_up": "Clinical correlation with patient history and physical examination is necessary for any definitive interpretation.",
+          "confidence_note": "The assessment is based on a 224x224 resolution image, which may limit the detection of subtle findings. The image is a research-grade restoration."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001142",
+      "modality": "xray",
+      "caption": "AP pelvis radiograph postinitial right Birmingham hip replacement operation at 2-week follow-up.",
+      "cui": [
+        "C1306645",
+        "C0023216",
+        "C1999039"
+      ],
+      "orig_size": [
+        748,
+        623
+      ],
+      "noise_type": "poisson_gaussian",
+      "image_metrics": {
+        "psnr_noisy": 22.6749,
+        "psnr_enhanced": 30.9744,
+        "psnr_gain": 8.299499999999998,
+        "ssim_noisy": 0.3817,
+        "ssim_enhanced": 0.8265,
+        "ssim_gain": 0.44480000000000003
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "ap",
+          "birmingham",
+          "hip",
+          "oper",
+          "pelvi",
+          "postinitial",
+          "replace",
+          "right",
+          "xray"
+        ],
+        "noisy": {
+          "term_recall": 0.1111111111111111,
+          "term_precision": 0.030303030303030304,
+          "term_f1": 0.047619047619047616,
+          "matched_terms": [
+            "xray"
+          ],
+          "rouge1_f1": 0.04,
+          "rougeL_f1": 0.04,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.27
+        },
+        "enhanced": {
+          "term_recall": 0.1111111111111111,
+          "term_precision": 0.02564102564102564,
+          "term_f1": 0.041666666666666664,
+          "matched_terms": [
+            "hip"
+          ],
+          "rouge1_f1": 0.038461538461538464,
+          "rougeL_f1": 0.038461538461538464,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.4
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image presents a low-resolution, noisy X-ray view of the pelvic region. Visible structures include the pelvic bones and the proximal femurs, though details are obscured by significant noise.",
+          "findings": [
+            "The pelvic girdle is visible, showing the iliac wings and the pubic symphysis.",
+            "The proximal portions of the femurs are present, with the femoral heads visible within the acetabula."
+          ],
+          "image_quality_assessment": "The image quality is poor, characterized by high levels of noise and low contrast. Edge sharpness is diminished, and there are visible artifacts consistent with a raw or unrefined scan.",
+          "anatomical_observations": "The primary anatomical regions visible are the pelvic bones (ilium, ischium, pubis) and the proximal femurs. The sacrum and coccyx are partially visible in the midline.",
+          "recommended_follow_up": "Clinical correlation with patient history and comparison with higher-resolution images is recommended for definitive interpretation.",
+          "confidence_note": "Confidence is limited due to the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings."
+        },
+        "enhanced": {
+          "summary": "The image displays a posterior-anterior (PA) view of the pelvic region, focusing on the hip joints. The overall image quality is adequate for basic structural visualization, though the resolution is limited.",
+          "findings": [
+            "The femoral heads appear relatively well-defined within the acetabular sockets.",
+            "The pelvic bones are visible, with the iliac wings and pubic symphysis discernible."
+          ],
+          "image_quality_assessment": "The image appears to be a denoised or restored scan, exhibiting relatively low noise levels. Contrast is sufficient to delineate major bony structures, and edge sharpness is acceptable for this resolution.",
+          "anatomical_observations": "The primary anatomical structures visible include the bilateral hip joints, the pelvic girdle (ilium, ischium, pubis), and the sacrum/coccyx region.",
+          "recommended_follow_up": "Clinical correlation with patient history and physical examination is necessary for any definitive interpretation. Higher-resolution imaging may be required for detailed assessment of subtle bone lesions or joint space narrowing.",
+          "confidence_note": "Confidence is limited by the 224x224 pixel resolution, the synthetic nature of the I-JEPA restoration, and the lack of clinical context."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001199",
+      "modality": "xray",
+      "caption": "Plain X-ray of the pelvis showing multiple innumerable lytic lesions involving the whole pelvic bones (black arrowhead). A pathological fracture of the left femur neck is noted (white arrowhead).",
+      "cui": [
+        "C1306645",
+        "C0030797",
+        "C1999039"
+      ],
+      "orig_size": [
+        750,
+        571
+      ],
+      "noise_type": "poisson_gaussian",
+      "image_metrics": {
+        "psnr_noisy": 19.8923,
+        "psnr_enhanced": 21.1152,
+        "psnr_gain": 1.2229000000000028,
+        "ssim_noisy": 0.2404,
+        "ssim_enhanced": 0.257,
+        "ssim_gain": 0.016600000000000004
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "bone",
+          "femur",
+          "fracture",
+          "innumerable",
+          "involv",
+          "left",
+          "lesion",
+          "lytic",
+          "neck",
+          "pathological",
+          "pelvi",
+          "pelvic",
+          "plain",
+          "whole",
+          "xray"
+        ],
+        "noisy": {
+          "term_recall": 0.26666666666666666,
+          "term_precision": 0.10810810810810811,
+          "term_f1": 0.15384615384615385,
+          "matched_terms": [
+            "bone",
+            "pelvi",
+            "pelvic",
+            "xray"
+          ],
+          "rouge1_f1": 0.13559322033898305,
+          "rougeL_f1": 0.13559322033898305,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.26
+        },
+        "enhanced": {
+          "term_recall": 0.2,
+          "term_precision": 0.09090909090909091,
+          "term_f1": 0.12500000000000003,
+          "matched_terms": [
+            "bone",
+            "pelvic",
+            "xray"
+          ],
+          "rouge1_f1": 0.10344827586206895,
+          "rougeL_f1": 0.10344827586206895,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.35
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image is a low-resolution, noisy radiograph showing a general overview of the torso. Visible structures include the spine, ribs, and portions of the pelvis. The overall image quality is poor due to significant noise and low contrast.",
+          "findings": [
+            "The vertebral column is visible, though details are obscured by noise.",
+            "The pelvic region is partially visible, with some bone structure discernible."
+          ],
+          "image_quality_assessment": "The image exhibits high levels of noise and low contrast, which significantly degrades the visibility of fine anatomical details. Edge sharpness is poor, and there are visible artifacts throughout the scan.",
+          "anatomical_observations": "The central axis of the body, including the spine, is visible. Portions of the ribs and the pelvic girdle are present, though their boundaries are not sharply defined.",
+          "recommended_follow_up": "Clinical correlation with patient history and comparison with higher-resolution imaging is recommended for definitive interpretation.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings. This analysis is for educational purposes only."
+        },
+        "enhanced": {
+          "summary": "The image presents a low-resolution, denoised X-ray of the pelvic region. Visible structures include the pelvic bones and the lower portion of the spine. The overall image quality is poor due to the low resolution and significant noise.",
+          "findings": [
+            "The pelvic bones appear relatively intact, though details are obscured by noise.",
+            "The sacrum and coccyx are visible in the central region."
+          ],
+          "image_quality_assessment": "The image quality is poor, characterized by significant noise and low contrast. Edge sharpness is limited, and there are no obvious artifacts beyond the inherent noise of the denoised scan.",
+          "anatomical_observations": "The primary anatomical regions visible are the pelvic girdle, including the iliac wings and the pubic symphysis. The lower lumbar spine and the sacrum are also present.",
+          "recommended_follow_up": "Clinical correlation with patient history and physical examination is necessary. A higher-resolution scan would be required for definitive interpretation.",
+          "confidence_note": "Confidence is limited due to the 224x224 resolution, the synthetic nature of the I-JEPA restoration, and the prototype status of the image processing."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001287",
+      "modality": "xray",
+      "caption": "Radiographic exam showing an unstable fracture of the distal clavicle.",
+      "cui": [
+        "C1306645",
+        "C0817096",
+        "C1999039"
+      ],
+      "orig_size": [
+        559,
+        550
+      ],
+      "noise_type": "poisson_gaussian",
+      "image_metrics": {
+        "psnr_noisy": 21.046,
+        "psnr_enhanced": 29.6422,
+        "psnr_gain": 8.5962,
+        "ssim_noisy": 0.3633,
+        "ssim_enhanced": 0.8397,
+        "ssim_gain": 0.4764
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "clavicle",
+          "distal",
+          "exam",
+          "fracture",
+          "unstable",
+          "xray"
+        ],
+        "noisy": {
+          "term_recall": 0.16666666666666666,
+          "term_precision": 0.03571428571428571,
+          "term_f1": 0.058823529411764705,
+          "matched_terms": [
+            "xray"
+          ],
+          "rouge1_f1": 0.045454545454545456,
+          "rougeL_f1": 0.045454545454545456,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 2.97
+        },
+        "enhanced": {
+          "term_recall": 0.0,
+          "term_precision": 0.0,
+          "term_f1": 0.0,
+          "matched_terms": [],
+          "rouge1_f1": 0.0,
+          "rougeL_f1": 0.0,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 3,
+          "latency_s": 3.94
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image displays a chest radiograph with visible ribs, clavicles, and a portion of the lung fields. The overall image quality is poor due to significant noise and low contrast, making detailed assessment challenging.",
+          "findings": [
+            "Visible ribs and clavicles are present.",
+            "Lung fields appear relatively clear but are obscured by noise."
+          ],
+          "image_quality_assessment": "The image exhibits high levels of noise and low contrast, which degrades the sharpness of anatomical edges. Artifacts are present, likely due to the raw input nature of the scan.",
+          "anatomical_observations": "The upper thoracic region, including the clavicles and the upper lung fields, is visible. The scapula is partially visible on the left side.",
+          "recommended_follow_up": "Clinical correlation with patient history and comparison with higher-resolution images is recommended for definitive interpretation.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings."
+        },
+        "enhanced": {
+          "summary": "The image displays a partial view of a human upper limb, likely the shoulder and upper arm region. The overall image quality appears adequate for basic structural identification, though the resolution is limited.",
+          "findings": [
+            "The humeral head and glenoid fossa are visible, though the full extent of the joint is not captured.",
+            "The proximal humerus and the upper part of the shaft are present.",
+            "The scapula is partially visible in the background."
+          ],
+          "image_quality_assessment": "The image appears to be a denoised or restored version, showing relatively good contrast and edge definition for the visible structures. There are no obvious major artifacts or significant noise patterns.",
+          "anatomical_observations": "The primary anatomical structures visible are the humerus, the glenoid cavity, and parts of the scapula. The orientation suggests a lateral or slightly oblique view of the shoulder girdle.",
+          "recommended_follow_up": "Clinical correlation with patient history and physical examination is necessary for any definitive interpretation. A higher-resolution image or a full-view radiograph would be required for detailed assessment of bone integrity or joint space.",
+          "confidence_note": "The assessment is based on a low-resolution (224x224) image, which may lack fine detail. The image is noted as being from a research context (I-JEPA restored/denoised), and its synthetic nature may influence the visual findings."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001416",
+      "modality": "xray",
+      "caption": "Plain radiograph at 3 years after surgery shows no signs of bone absorption or implant loosening.",
+      "cui": [
+        "C1306645",
+        "C0023216",
+        "C1999039"
+      ],
+      "orig_size": [
+        374,
+        320
+      ],
+      "noise_type": "poisson_gaussian",
+      "image_metrics": {
+        "psnr_noisy": 22.367,
+        "psnr_enhanced": 23.4742,
+        "psnr_gain": 1.1071999999999989,
+        "ssim_noisy": 0.3486,
+        "ssim_enhanced": 0.4067,
+        "ssim_gain": 0.058099999999999985
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "absorption",
+          "bone",
+          "implant",
+          "loosen",
+          "plain",
+          "sign",
+          "surgery",
+          "xray"
+        ],
+        "noisy": {
+          "term_recall": 0.125,
+          "term_precision": 0.030303030303030304,
+          "term_f1": 0.04878048780487805,
+          "matched_terms": [
+            "bone"
+          ],
+          "rouge1_f1": 0.04,
+          "rougeL_f1": 0.04,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.07
+        },
+        "enhanced": {
+          "term_recall": 0.125,
+          "term_precision": 0.027777777777777776,
+          "term_f1": 0.04545454545454545,
+          "matched_terms": [
+            "bone"
+          ],
+          "rouge1_f1": 0.04,
+          "rougeL_f1": 0.04,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.48
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image displays a pelvic region, including the hip joints and surrounding bones. The overall image quality is poor due to significant noise and low contrast, making detailed anatomical assessment challenging.",
+          "findings": [
+            "The pelvic bones are visible, though obscured by noise.",
+            "The hip joints appear to be present, but their exact morphology is difficult to discern."
+          ],
+          "image_quality_assessment": "The image exhibits high levels of noise and low contrast, which significantly degrades the visibility of fine anatomical details. Edge sharpness is poor, and there are visible artifacts throughout the scan.",
+          "anatomical_observations": "The pelvic girdle, including the iliac wings, sacrum, and pubic symphysis, is visible. The proximal femurs and hip joints are also present.",
+          "recommended_follow_up": "Clinical correlation with patient history and potentially a higher-resolution image is recommended for definitive interpretation.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings."
+        },
+        "enhanced": {
+          "summary": "The image displays a frontal view of the pelvic region, including the hip joints and lower lumbar spine. The overall image quality is adequate for basic structural observation, though the resolution is limited.",
+          "findings": [
+            "The pelvic bones appear intact with no obvious fractures or dislocations.",
+            "The hip joints are visible, and the femoral heads are seated within the acetabula."
+          ],
+          "image_quality_assessment": "The image is relatively clean with minimal noise, suggesting a successful denoising process. Contrast is sufficient to delineate major bony structures, and edge sharpness is acceptable for this resolution.",
+          "anatomical_observations": "The primary anatomical structures visible are the iliac bones, the sacrum, the pubic symphysis, and the proximal femurs. The lower lumbar vertebrae are also partially visible.",
+          "recommended_follow_up": "Clinical correlation with patient history and physical examination is necessary for definitive interpretation. Higher-resolution imaging may be required for detailed assessment of subtle bone lesions or joint space narrowing.",
+          "confidence_note": "The assessment is based on a 224x224 resolution image, which limits the ability to detect fine details. The image is a research-derived scan, and its interpretation should be considered preliminary."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001498",
+      "modality": "xray",
+      "caption": "Chest X-ray on admission: bilateral pulmonary metastases.",
+      "cui": [
+        "C1306645",
+        "C0817096",
+        "C1996865"
+      ],
+      "orig_size": [
+        788,
+        751
+      ],
+      "noise_type": "poisson_gaussian",
+      "image_metrics": {
+        "psnr_noisy": 21.9445,
+        "psnr_enhanced": 33.6692,
+        "psnr_gain": 11.724699999999995,
+        "ssim_noisy": 0.2815,
+        "ssim_enhanced": 0.8455,
+        "ssim_gain": 0.5640000000000001
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "admission",
+          "bilateral",
+          "chest",
+          "lung",
+          "metastas",
+          "xray"
+        ],
+        "noisy": {
+          "term_recall": 0.16666666666666666,
+          "term_precision": 0.03571428571428571,
+          "term_f1": 0.058823529411764705,
+          "matched_terms": [
+            "xray"
+          ],
+          "rouge1_f1": 0.05,
+          "rougeL_f1": 0.05,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 2.5
+        },
+        "enhanced": {
+          "term_recall": 0.5,
+          "term_precision": 0.07317073170731707,
+          "term_f1": 0.1276595744680851,
+          "matched_terms": [
+            "chest",
+            "lung",
+            "xray"
+          ],
+          "rouge1_f1": 0.09375,
+          "rougeL_f1": 0.0625,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 3,
+          "latency_s": 3.85
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image is a low-resolution, noisy radiograph with poor contrast. Visible structures are indistinct due to the high level of noise and low signal-to-noise ratio.",
+          "findings": [
+            "General lack of clear anatomical detail",
+            "Diffuse noise obscuring underlying structures"
+          ],
+          "image_quality_assessment": "Poor image quality characterized by significant graininess and low contrast. Edge sharpness is severely degraded by noise.",
+          "anatomical_observations": "The general outline of the torso is visible, but specific anatomical landmarks are not clearly delineated.",
+          "recommended_follow_up": "Clinical correlation with patient history is necessary, and a higher-resolution image would be required for definitive interpretation.",
+          "confidence_note": "Assessment is limited by the low resolution (224x224) and high noise level, which may obscure subtle findings."
+        },
+        "enhanced": {
+          "summary": "The image presents a low-resolution, denoised X-ray view of the chest and upper abdomen. Visible structures include the ribs, clavicles, and portions of the lungs and diaphragm. The overall image quality is poor due to the low resolution and potential artifacts from the restoration process.",
+          "findings": [
+            "The lung fields appear relatively clear, though details are limited by the low resolution.",
+            "The heart silhouette is visible but lacks sharp definition.",
+            "The diaphragm is visible, separating the thoracic and abdominal cavities."
+          ],
+          "image_quality_assessment": "The image quality is poor, characterized by significant noise and low contrast. Edge sharpness is diminished, and there are visible artifacts, likely from the I-JEPA restoration process.",
+          "anatomical_observations": "The thoracic cage, including the ribs and clavicles, is visible. The lung fields occupy the majority of the upper portion of the image. The upper abdominal region is visible below the diaphragm.",
+          "recommended_follow_up": "Clinical correlation with patient history and physical examination is necessary. A higher-resolution image or a standard clinical radiograph would be required for definitive interpretation.",
+          "confidence_note": "Confidence is limited due to the low resolution (224x224) and the synthetic nature of the image restoration process. This assessment is for educational purposes only and should not be used for clinical decision-making."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_000428",
+      "modality": "ct",
+      "caption": "CT transverse imaging seven months prior to presentation. Arrows show the 5.8 x 3.9 x 8.7 cm left perinephric hematoma",
+      "cui": [
+        "C0040405"
+      ],
+      "orig_size": [
+        750,
+        563
+      ],
+      "noise_type": "poisson_gaussian_motion",
+      "image_metrics": {
+        "psnr_noisy": 23.3669,
+        "psnr_enhanced": 24.0472,
+        "psnr_gain": 0.680299999999999,
+        "ssim_noisy": 0.4922,
+        "ssim_enhanced": 0.5721,
+        "ssim_gain": 0.07990000000000003
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "ct",
+          "hematoma",
+          "left",
+          "perinephric",
+          "seven",
+          "transverse"
+        ],
+        "noisy": {
+          "term_recall": 0.16666666666666666,
+          "term_precision": 0.02631578947368421,
+          "term_f1": 0.045454545454545456,
+          "matched_terms": [
+            "left"
+          ],
+          "rouge1_f1": 0.03636363636363636,
+          "rougeL_f1": 0.03636363636363636,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 4,
+          "latency_s": 3.79
+        },
+        "enhanced": {
+          "term_recall": 0.16666666666666666,
+          "term_precision": 0.02631578947368421,
+          "term_f1": 0.045454545454545456,
+          "matched_terms": [
+            "left"
+          ],
+          "rouge1_f1": 0.04081632653061224,
+          "rougeL_f1": 0.04081632653061224,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 4,
+          "latency_s": 3.27
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image displays a cross-sectional view of the abdomen, showing various gastrointestinal structures and surrounding musculature. The overall image quality is moderate, with some visible noise and artifacts.",
+          "findings": [
+            "The liver is visible in the right upper quadrant, appearing relatively homogeneous.",
+            "The stomach is present in the left upper quadrant, containing some gas and fluid.",
+            "The kidneys are visible in the retroperitoneal space, with relatively clear outlines.",
+            "The bowel loops are present throughout the abdomen, with some areas showing increased density."
+          ],
+          "image_quality_assessment": "The image exhibits moderate noise levels, which may obscure fine details. Contrast appears adequate for general anatomical identification, but edge sharpness is limited by the low resolution and noise.",
+          "anatomical_observations": "The abdominal cavity is visible, including the liver, stomach, kidneys, and bowel loops. The abdominal wall musculature is also apparent.",
+          "recommended_follow_up": "Clinical correlation with patient history and physical examination is necessary for definitive interpretation. Higher-resolution imaging may be required for detailed assessment of specific structures.",
+          "confidence_note": "The assessment is based on a low-resolution (224x224) image, which may limit the accuracy of observations. This is a research-oriented analysis and should not be used for clinical decision-making."
+        },
+        "enhanced": {
+          "summary": "The image displays a cross-sectional view of the abdomen, showing various organs and structures. The overall image quality appears adequate for basic anatomical identification, though the resolution is limited.",
+          "findings": [
+            "The liver is visible in the upper right quadrant.",
+            "The stomach is present in the left upper quadrant, containing some contrast material.",
+            "The kidneys are visible in the retroperitoneal space.",
+            "The spine and surrounding musculature are discernible."
+          ],
+          "image_quality_assessment": "The image appears to be a denoised or restored scan, with relatively low noise levels. Contrast is sufficient for identifying major organs, and edge sharpness is acceptable for this resolution.",
+          "anatomical_observations": "The abdominal cavity is visible, with the liver, stomach, kidneys, and parts of the bowel. The vertebral column is seen posteriorly.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging modalities is recommended for definitive diagnosis.",
+          "confidence_note": "Assessment is based on a 224x224 resolution image, which may lack fine detail. The image is likely a research-derived or synthetic reconstruction."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001008",
+      "modality": "ct",
+      "caption": "A contrast CT scan revealed an obvious vascular enlargement toward the lesions in the lower lobe bilaterally (arrowhead). CT, computed tomography",
+      "cui": [
+        "C0040405"
+      ],
+      "orig_size": [
+        614,
+        629
+      ],
+      "noise_type": "poisson_gaussian_motion",
+      "image_metrics": {
+        "psnr_noisy": 19.7554,
+        "psnr_enhanced": 22.3501,
+        "psnr_gain": 2.5946999999999996,
+        "ssim_noisy": 0.507,
+        "ssim_enhanced": 0.7661,
+        "ssim_gain": 0.2591
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "bilaterally",
+          "comput",
+          "contrast",
+          "ct",
+          "enlarge",
+          "lesion",
+          "lobe",
+          "lower",
+          "obviou",
+          "toward",
+          "vascular"
+        ],
+        "noisy": {
+          "term_recall": 0.0,
+          "term_precision": 0.0,
+          "term_f1": 0.0,
+          "matched_terms": [],
+          "rouge1_f1": 0.0,
+          "rougeL_f1": 0.0,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.01
+        },
+        "enhanced": {
+          "term_recall": 0.09090909090909091,
+          "term_precision": 0.03571428571428571,
+          "term_f1": 0.05128205128205127,
+          "matched_terms": [
+            "obviou"
+          ],
+          "rouge1_f1": 0.038461538461538464,
+          "rougeL_f1": 0.038461538461538464,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 3,
+          "latency_s": 3.17
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image presents a cross-sectional view of the upper thorax, showing the lungs and central mediastinal structures. The overall image quality is poor due to significant noise and low resolution.",
+          "findings": [
+            "The lung fields appear relatively dark, consistent with air-filled structures.",
+            "The mediastinum is visible in the center, though details are obscured by noise."
+          ],
+          "image_quality_assessment": "The image exhibits high levels of noise, which degrades contrast and edge sharpness. The resolution is low, making fine anatomical details difficult to discern.",
+          "anatomical_observations": "The lungs are visible on either side of the central mediastinum. The vertebral column is partially visible in the center, and the ribs form the outer boundary of the thoracic cavity.",
+          "recommended_follow_up": "Clinical correlation with patient history and comparison with higher-resolution scans is recommended for definitive interpretation.",
+          "confidence_note": "Assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings."
+        },
+        "enhanced": {
+          "summary": "The image displays a coronal view of the chest, showing the heart, lungs, and major vessels. The overall image quality appears adequate for a research-level assessment, with clear delineation of major structures.",
+          "findings": [
+            "The heart is centrally located with visible cardiac chambers.",
+            "The lungs appear relatively clear, with no obvious large consolidations or masses.",
+            "The mediastinum is visible, containing the trachea and major vessels."
+          ],
+          "image_quality_assessment": "The image is a denoised scan, exhibiting good contrast and edge sharpness. There are no significant artifacts or noise patterns that impede visualization of the primary structures.",
+          "anatomical_observations": "The thoracic cavity is visible, including the lungs, heart, and mediastinal structures. The ribs and sternum are also present.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging modalities is recommended for definitive diagnosis.",
+          "confidence_note": "The assessment is based on a 224x224 resolution image, which may limit the detection of subtle findings. The image is a research-level reconstruction."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001067",
+      "modality": "ct",
+      "caption": "CT of the abdomen and pelvis showing evidence of small bowel obstruction with dilated stomach and loops of the small intestine.",
+      "cui": [
+        "C0040405"
+      ],
+      "orig_size": [
+        500,
+        463
+      ],
+      "noise_type": "poisson_gaussian_motion",
+      "image_metrics": {
+        "psnr_noisy": 22.5346,
+        "psnr_enhanced": 25.5804,
+        "psnr_gain": 3.0458,
+        "ssim_noisy": 0.4351,
+        "ssim_enhanced": 0.8158,
+        "ssim_gain": 0.3807
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "abdomen",
+          "bowel",
+          "ct",
+          "dilat",
+          "evidence",
+          "intestine",
+          "loop",
+          "obstruction",
+          "pelvi",
+          "stomach"
+        ],
+        "noisy": {
+          "term_recall": 0.3,
+          "term_precision": 0.08823529411764706,
+          "term_f1": 0.13636363636363635,
+          "matched_terms": [
+            "abdomen",
+            "bowel",
+            "loop"
+          ],
+          "rouge1_f1": 0.11111111111111109,
+          "rougeL_f1": 0.11111111111111109,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 3,
+          "latency_s": 3.36
+        },
+        "enhanced": {
+          "term_recall": 0.1,
+          "term_precision": 0.034482758620689655,
+          "term_f1": 0.05128205128205129,
+          "matched_terms": [
+            "abdomen"
+          ],
+          "rouge1_f1": 0.03773584905660377,
+          "rougeL_f1": 0.03773584905660377,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 3,
+          "latency_s": 3.39
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image presents a noisy, low-resolution cross-section of the abdomen. Visible structures include the liver, spleen, and portions of the bowel. Overall readability is poor due to significant noise.",
+          "findings": [
+            "The liver appears as a large, relatively homogeneous mass in the upper right quadrant.",
+            "The spleen is visible in the left upper quadrant.",
+            "Bowel loops are present but obscured by noise."
+          ],
+          "image_quality_assessment": "The image exhibits high levels of noise, which degrades contrast and edge sharpness. Artifacts are present, likely due to the low resolution and raw input nature of the scan.",
+          "anatomical_observations": "The abdominal cavity is visible, with the liver and spleen occupying the upper portions. The spine and surrounding musculature are also discernible.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging modalities is necessary for definitive interpretation. A higher-resolution scan would be required for detailed anatomical assessment.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings. This is a research-oriented visual analysis."
+        },
+        "enhanced": {
+          "summary": "The image displays a coronal view of the upper abdomen, showing the liver, spleen, and portions of the kidneys. The overall image quality appears adequate for a research-level assessment, with visible anatomical structures.",
+          "findings": [
+            "The liver appears relatively homogeneous in density.",
+            "The spleen is visible in the left upper quadrant.",
+            "Portions of the kidneys are visible in the retroperitoneum."
+          ],
+          "image_quality_assessment": "The image is a denoised scan, exhibiting relatively low noise levels. Contrast appears sufficient for identifying major organs, and edge sharpness is acceptable for this resolution.",
+          "anatomical_observations": "The liver occupies a significant portion of the right upper quadrant. The spleen is located in the left upper quadrant. The kidneys are visible in the posterior abdominal wall. The spine and surrounding musculature are also present.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging modalities is recommended for definitive diagnosis.",
+          "confidence_note": "The assessment is based on a 224x224 resolution image, which may limit the detection of subtle findings. The image is a research-derived scan, and its synthetic nature should be considered."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001220",
+      "modality": "ct",
+      "caption": "Follow-up computed tomography scan taken 6 months after emergent craniotomy and hematoma removal shows complete removal of acute subdural hematoma without midline shifting.",
+      "cui": [
+        "C0040405"
+      ],
+      "orig_size": [
+        780,
+        793
+      ],
+      "noise_type": "poisson_gaussian_motion",
+      "image_metrics": {
+        "psnr_noisy": 21.6586,
+        "psnr_enhanced": 21.0501,
+        "psnr_gain": -0.6084999999999994,
+        "ssim_noisy": 0.3613,
+        "ssim_enhanced": 0.3526,
+        "ssim_gain": -0.008699999999999986
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "acute",
+          "complete",
+          "comput",
+          "craniotomy",
+          "ct",
+          "emergent",
+          "hematoma",
+          "midline",
+          "removal",
+          "shift",
+          "subdural"
+        ],
+        "noisy": {
+          "term_recall": 0.36363636363636365,
+          "term_precision": 0.10526315789473684,
+          "term_f1": 0.16326530612244897,
+          "matched_terms": [
+            "acute",
+            "ct",
+            "midline",
+            "shift"
+          ],
+          "rouge1_f1": 0.125,
+          "rougeL_f1": 0.125,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.57
+        },
+        "enhanced": {
+          "term_recall": 0.18181818181818182,
+          "term_precision": 0.04878048780487805,
+          "term_f1": 0.07692307692307693,
+          "matched_terms": [
+            "ct",
+            "midline"
+          ],
+          "rouge1_f1": 0.07272727272727272,
+          "rougeL_f1": 0.07272727272727272,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.46
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image displays a cross-sectional view of the head, likely a CT scan. There is a noticeable area of increased density in the left hemisphere, suggesting a possible lesion or hemorrhage. The overall image quality is compromised by significant noise.",
+          "findings": [
+            "A hyperdense region is visible in the left cerebral hemisphere, possibly representing an acute hemorrhage or mass effect.",
+            "The midline structures appear somewhat shifted to the right, indicating potential mass effect from the left-sided lesion."
+          ],
+          "image_quality_assessment": "The image exhibits high levels of noise, which obscures fine anatomical details. Contrast is relatively poor, and edge sharpness is diminished due to the noise and low resolution.",
+          "anatomical_observations": "The skull, brain parenchyma, and ventricles are visible. The left hemisphere appears to have a significant abnormality, while the right hemisphere appears relatively normal.",
+          "recommended_follow_up": "Clinical correlation is necessary to determine the nature of the observed lesion. A higher-resolution scan or comparison with prior imaging would be beneficial for definitive characterization.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings. This analysis is for educational purposes only."
+        },
+        "enhanced": {
+          "summary": "The image displays a cross-sectional view of the head, likely a CT scan. The brain parenchyma is visible, with some degree of contrast between different tissue types. The overall image quality appears adequate for basic structural assessment.",
+          "findings": [
+            "The cerebral hemispheres are visible with relatively uniform density.",
+            "The midline structures, including the ventricles and falx cerebri, are discernible."
+          ],
+          "image_quality_assessment": "The image appears to be a denoised or restored version, showing relatively low noise levels. Contrast between gray and white matter is present, and edge sharpness is acceptable for this resolution.",
+          "anatomical_observations": "The frontal, parietal, and occipital lobes are visible. The skull vault is present as a bright outer ring. The brainstem and cerebellum are partially visible in the posterior region.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging modalities is recommended for definitive diagnosis. A higher-resolution review may be necessary for subtle findings.",
+          "confidence_note": "The assessment is based on a 224x224 resolution image, which is limited in detail. The image may be a synthetic or research-derived reconstruction, and the findings should be interpreted with caution."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001298",
+      "modality": "ct",
+      "caption": "Immediate postreduction coronal CT image showing realignment of the ankle and subtalar joints with fracturing of the posterolateral fibula.",
+      "cui": [
+        "C0040405"
+      ],
+      "orig_size": [
+        648,
+        678
+      ],
+      "noise_type": "poisson_gaussian_motion",
+      "image_metrics": {
+        "psnr_noisy": 22.195,
+        "psnr_enhanced": 23.6279,
+        "psnr_gain": 1.4329,
+        "ssim_noisy": 0.5392,
+        "ssim_enhanced": 0.5369,
+        "ssim_gain": -0.0022999999999999687
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "ankle",
+          "coronal",
+          "ct",
+          "fibula",
+          "fractur",
+          "immediate",
+          "joint",
+          "posterolateral",
+          "postreduction",
+          "realign",
+          "subtalar"
+        ],
+        "noisy": {
+          "term_recall": 0.18181818181818182,
+          "term_precision": 0.05714285714285714,
+          "term_f1": 0.08695652173913043,
+          "matched_terms": [
+            "ct",
+            "fibula"
+          ],
+          "rouge1_f1": 0.06779661016949153,
+          "rougeL_f1": 0.06779661016949153,
+          "quality_limited": true,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.47
+        },
+        "enhanced": {
+          "term_recall": 0.36363636363636365,
+          "term_precision": 0.13333333333333333,
+          "term_f1": 0.1951219512195122,
+          "matched_terms": [
+            "ankle",
+            "coronal",
+            "fibula",
+            "joint"
+          ],
+          "rouge1_f1": 0.16,
+          "rougeL_f1": 0.16,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 3,
+          "latency_s": 3.07
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image displays a cross-sectional view of the lower leg, likely a CT scan. Visible structures include the tibia and fibula, along with surrounding soft tissues. The overall image quality is poor due to significant noise and low contrast.",
+          "findings": [
+            "The tibia and fibula are visible as relatively bright structures.",
+            "Soft tissue structures are present but poorly defined due to noise."
+          ],
+          "image_quality_assessment": "The image exhibits high levels of noise, which obscures fine details. Contrast is low, and edge sharpness is poor. There are no obvious artifacts, but the overall quality is suboptimal for detailed analysis.",
+          "anatomical_observations": "The image shows the lower leg region, including the distal ends of the tibia and fibula. The surrounding musculature and subcutaneous fat are visible but indistinct.",
+          "recommended_follow_up": "Clinical correlation with patient history and physical examination is necessary. A higher-resolution scan or a more detailed review by a radiologist is recommended for definitive interpretation.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure subtle findings. This is a preliminary visual assessment for research purposes only."
+        },
+        "enhanced": {
+          "summary": "The image displays a coronal view of the lower extremities, focusing on the ankle and foot region. The structures appear relatively clear, though the resolution is limited by the 224x224 pixel size.",
+          "findings": [
+            "The distal tibia and fibula are visible.",
+            "The talus and calcaneus are discernible.",
+            "The ankle joint space appears intact."
+          ],
+          "image_quality_assessment": "The image quality is adequate for basic anatomical identification, with minimal visible noise. Edge sharpness is acceptable given the low resolution.",
+          "anatomical_observations": "The distal ends of the lower leg bones (tibia and fibula) are visible, along with the ankle joint and the proximal part of the foot bones.",
+          "recommended_follow_up": "Clinical correlation with patient history and physical examination is necessary for definitive interpretation. Higher-resolution imaging may be required for detailed assessment.",
+          "confidence_note": "Assessment is limited by the 224x224 resolution and the synthetic nature of the image. This is for educational purposes only."
+        }
+      }
+    },
+    {
+      "image_id": "ROCOv2_2023_test_001530",
+      "modality": "ct",
+      "caption": "Contrast-enhanced CT scan of the abdomen revealing a large retroperitoneal mass",
+      "cui": [
+        "C0040405"
+      ],
+      "orig_size": [
+        750,
+        606
+      ],
+      "noise_type": "poisson_gaussian_motion",
+      "image_metrics": {
+        "psnr_noisy": 24.2867,
+        "psnr_enhanced": 27.9251,
+        "psnr_gain": 3.6384000000000007,
+        "ssim_noisy": 0.506,
+        "ssim_enhanced": 0.7387,
+        "ssim_gain": 0.23270000000000002
+      },
+      "clinical_metrics": {
+        "ref_terms": [
+          "abdomen",
+          "contrast",
+          "ct",
+          "enhanc",
+          "mass",
+          "retroperitoneal"
+        ],
+        "noisy": {
+          "term_recall": 0.16666666666666666,
+          "term_precision": 0.025,
+          "term_f1": 0.04347826086956522,
+          "matched_terms": [
+            "abdomen"
+          ],
+          "rouge1_f1": 0.03508771929824561,
+          "rougeL_f1": 0.03508771929824561,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 3,
+          "latency_s": 3.53
+        },
+        "enhanced": {
+          "term_recall": 0.16666666666666666,
+          "term_precision": 0.03125,
+          "term_f1": 0.05263157894736842,
+          "matched_terms": [
+            "abdomen"
+          ],
+          "rouge1_f1": 0.04761904761904762,
+          "rougeL_f1": 0.04761904761904762,
+          "quality_limited": false,
+          "valid_json": true,
+          "findings_count": 2,
+          "latency_s": 3.26
+        }
+      },
+      "reports": {
+        "noisy": {
+          "summary": "The image displays a cross-sectional view of the abdomen, likely at the level of the kidneys. Visible structures include the spine, major blood vessels, and portions of the abdominal organs. The image quality is compromised by significant noise, which obscures fine details.",
+          "findings": [
+            "The vertebral body is visible in the center of the image.",
+            "The aorta and inferior vena cava are present as circular structures anterior to the spine.",
+            "The kidneys are partially visible on either side of the spine."
+          ],
+          "image_quality_assessment": "The image exhibits high levels of noise, which reduces contrast and blurs edges. The overall sharpness is poor, making it difficult to discern subtle anatomical features.",
+          "anatomical_observations": "The image shows the lumbar spine, major abdominal vessels, and portions of the kidneys. The surrounding soft tissues are visible but indistinct due to noise.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging modalities is necessary for definitive interpretation. A higher-resolution scan would be required for detailed anatomical assessment.",
+          "confidence_note": "The assessment is limited by the low resolution (224x224) and the presence of significant noise, which may obscure critical findings. This analysis is for educational purposes only."
+        },
+        "enhanced": {
+          "summary": "The image displays a cross-sectional view of the abdomen, likely at the level of the kidneys. The overall image quality appears adequate for basic structural identification, though the resolution is limited by the 224x224 pixel size.",
+          "findings": [
+            "The kidneys are visible as bilateral, somewhat rounded structures.",
+            "The spine is centrally located, and the aorta is visible anterior to it."
+          ],
+          "image_quality_assessment": "The image appears to be a denoised or restored scan, showing relatively low noise levels. Contrast is sufficient for identifying major organs, and edge sharpness is acceptable for this resolution.",
+          "anatomical_observations": "The abdominal cavity is visible, showing the kidneys, spine, and major blood vessels. The boundaries of these structures are discernible.",
+          "recommended_follow_up": "Clinical correlation with patient history and other imaging modalities is recommended for definitive interpretation.",
+          "confidence_note": "The assessment is based on a low-resolution (224x224) image, which may lack fine detail. The image is also noted as being a restored/denoised version, which may introduce artifacts."
+        }
+      }
+    }
+  ]
+}
