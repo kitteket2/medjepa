@@ -1,8 +1,7 @@
 import { memo } from "react";
-import { Clock, Cpu, Gauge, Layers } from "lucide-react";
 import type { AnalyzeMetrics, AnalyzeTimings, VramTelemetry } from "../types/api";
 
-interface MetricsPanelProps {
+export interface MetricsPanelProps {
   metrics: AnalyzeMetrics | null;
   timings: AnalyzeTimings | null;
   vramTelemetry: VramTelemetry | null;
@@ -33,34 +32,31 @@ export const MetricsPanel = memo(function MetricsPanel({
 }: MetricsPanelProps) {
   if (!metrics || !timings || !vramTelemetry) {
     return (
-      <section className="rounded-2xl border border-slate-800/90 bg-[#111827] p-4 shadow-xl shadow-black/30 sm:p-5">
-        <div className="flex items-center gap-2">
-          <Gauge className="h-4 w-4 text-cyan-400" />
-          <h2 className="text-sm font-semibold text-slate-100">
-            Quantitative Metrics &amp; VRAM Telemetry
-          </h2>
-        </div>
-        <p className="mt-2 text-xs text-slate-400">
-          PSNR, SSIM, Laplacian edge energy, per-stage latencies, and GPU VRAM peaks across the
-          I-JEPA &rarr; unload &rarr; MedGemma 2 sequence will appear here after execution.
+      <section className="rounded-md border border-[#242424] bg-[#111111] p-4">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#f5f5f5]">
+          Quantitative Metrics &amp; VRAM Telemetry
+        </h2>
+        <p className="mt-2 text-xs text-[#737373]">
+          PSNR, SSIM, Laplacian edge energy, per-stage latencies, and GPU VRAM peaks will appear
+          here after execution.
         </p>
       </section>
     );
   }
 
-  const vramSteps: Array<{ label: string; value: number | null; accent: string }> = [
-    { label: "Baseline", value: vramTelemetry.baseline_mb, accent: "bg-slate-500" },
-    { label: "Stage 1 Peak", value: vramTelemetry.peak_stage1_mb, accent: "bg-cyan-400" },
+  const vramSteps: Array<{ label: string; value: number | null; barClass: string }> = [
+    { label: "Baseline", value: vramTelemetry.baseline_mb, barClass: "bg-[#525252]" },
+    { label: "Stage 1 Peak", value: vramTelemetry.peak_stage1_mb, barClass: "bg-[#d4d4d4]" },
     {
       label: "Post-S1 Unload",
       value: vramTelemetry.after_stage1_unload_mb,
-      accent: "bg-slate-400",
+      barClass: "bg-[#737373]",
     },
-    { label: "Stage 2 Peak", value: vramTelemetry.peak_stage2_mb, accent: "bg-emerald-400" },
+    { label: "Stage 2 Peak", value: vramTelemetry.peak_stage2_mb, barClass: "bg-[#ffffff]" },
     {
       label: "Post-S2 Unload",
       value: vramTelemetry.after_stage2_unload_mb,
-      accent: "bg-slate-400",
+      barClass: "bg-[#737373]",
     },
   ];
 
@@ -76,8 +72,7 @@ export const MetricsPanel = memo(function MetricsPanel({
     vramTotalMb > 0;
 
   // Normalize bar widths against total reported GPU VRAM (or peak observed value when
-  // total VRAM is unavailable), ensuring peaks never overflow 100% even if driver
-  // telemetry spikes slightly above reported capacity.
+  // total VRAM is unavailable), ensuring peaks never overflow 100%.
   const safeCapMb = hasKnownTotalVram
     ? Math.max(vramTotalMb, maxObservedVramMb)
     : Math.max(1, maxObservedVramMb);
@@ -88,132 +83,101 @@ export const MetricsPanel = memo(function MetricsPanel({
       ? `Cap ${safeCapMb.toFixed(0)} MiB`
       : `Peak ${maxObservedVramMb.toFixed(0)} MiB`;
 
-  const psnrPositive = (metrics.psnr_gain_db ?? 0) >= 0;
-  const ssimPositive = (metrics.ssim_gain ?? 0) >= 0;
-
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-800/90 bg-[#111827] p-4 shadow-xl shadow-black/30 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Gauge className="h-4 w-4 text-cyan-400" />
-          <h2 className="text-sm font-semibold text-slate-100">
-            Restoration Metrics &amp; VRAM Telemetry
-          </h2>
-        </div>
-        <span className="font-mono text-xs text-slate-400">
-          Total Pipeline: <strong className="text-cyan-300">{formatMs(timings.total_ms)}</strong>
+    <section className="space-y-4 rounded-md border border-[#242424] bg-[#111111] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#242424] pb-2.5">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#f5f5f5]">
+          Restoration Metrics &amp; VRAM Telemetry
+        </h2>
+        <span className="font-mono text-xs tabular-nums text-[#a3a3a3]">
+          Total: <strong className="text-[#f5f5f5]">{formatMs(timings.total_ms)}</strong>
         </span>
       </div>
 
       {/* Quantitative Image Quality Cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {/* PSNR */}
-        <div className="rounded-xl border border-slate-800 bg-[#0b1120] p-3.5">
+        <div className="rounded border border-[#242424] bg-[#141414] p-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">PSNR (dB)</span>
-            {noiseApplied && metrics.psnr_gain_db !== null ? (
-              <span
-                className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
-                  psnrPositive
-                    ? "bg-emerald-500/15 text-emerald-300"
-                    : "bg-amber-500/15 text-amber-300"
-                }`}
-              >
-                {formatSigned(metrics.psnr_gain_db, 2, " dB")}
-              </span>
-            ) : (
-              <span className="rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                No Ref
-              </span>
-            )}
+            <span className="text-[11px] font-medium text-[#a3a3a3]">PSNR (dB)</span>
+            <span className="font-mono text-[11px] tabular-nums text-[#f5f5f5]">
+              {noiseApplied && metrics.psnr_gain_db !== null
+                ? formatSigned(metrics.psnr_gain_db, 2, " dB")
+                : "No Ref"}
+            </span>
           </div>
           {noiseApplied &&
           metrics.psnr_noisy_db !== null &&
           metrics.psnr_enhanced_db !== null ? (
-            <div className="mt-2 flex items-baseline justify-between font-mono">
+            <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
               <div>
-                <span className="block text-[10px] uppercase text-slate-500">Noisy</span>
-                <span className="text-sm text-slate-300">
+                <span className="block text-[10px] uppercase text-[#6b6b6b]">Input</span>
+                <span className="text-sm text-[#a3a3a3]">
                   {metrics.psnr_noisy_db.toFixed(2)}
                 </span>
               </div>
-              <span className="text-slate-600">&rarr;</span>
+              <span className="text-[#525252]">&rarr;</span>
               <div className="text-right">
-                <span className="block text-[10px] uppercase text-cyan-400">Enhanced</span>
-                <span className="text-lg font-bold text-slate-50">
+                <span className="block text-[10px] uppercase text-[#a3a3a3]">Restored</span>
+                <span className="text-base font-semibold text-[#f5f5f5]">
                   {metrics.psnr_enhanced_db.toFixed(2)}
                 </span>
               </div>
             </div>
           ) : (
-            <p className="mt-2 text-xs text-slate-500">
-              Requires synthetic noise &gt; 0.00 for clean reference PSNR.
+            <p className="mt-2 text-xs text-[#6b6b6b]">
+              Requires synthetic noise &gt; 0.00 for reference PSNR.
             </p>
           )}
         </div>
 
-        {/* SSIM */}
-        <div className="rounded-xl border border-slate-800 bg-[#0b1120] p-3.5">
+        <div className="rounded border border-[#242424] bg-[#141414] p-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">SSIM</span>
-            {noiseApplied && metrics.ssim_gain !== null ? (
-              <span
-                className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold ${
-                  ssimPositive
-                    ? "bg-emerald-500/15 text-emerald-300"
-                    : "bg-amber-500/15 text-amber-300"
-                }`}
-              >
-                {formatSigned(metrics.ssim_gain, 3)}
-              </span>
-            ) : (
-              <span className="rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-                No Ref
-              </span>
-            )}
+            <span className="text-[11px] font-medium text-[#a3a3a3]">SSIM</span>
+            <span className="font-mono text-[11px] tabular-nums text-[#f5f5f5]">
+              {noiseApplied && metrics.ssim_gain !== null
+                ? formatSigned(metrics.ssim_gain, 3)
+                : "No Ref"}
+            </span>
           </div>
           {noiseApplied &&
           metrics.ssim_noisy !== null &&
           metrics.ssim_enhanced !== null ? (
-            <div className="mt-2 flex items-baseline justify-between font-mono">
+            <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
               <div>
-                <span className="block text-[10px] uppercase text-slate-500">Noisy</span>
-                <span className="text-sm text-slate-300">{metrics.ssim_noisy.toFixed(3)}</span>
+                <span className="block text-[10px] uppercase text-[#6b6b6b]">Input</span>
+                <span className="text-sm text-[#a3a3a3]">{metrics.ssim_noisy.toFixed(3)}</span>
               </div>
-              <span className="text-slate-600">&rarr;</span>
+              <span className="text-[#525252]">&rarr;</span>
               <div className="text-right">
-                <span className="block text-[10px] uppercase text-emerald-400">Enhanced</span>
-                <span className="text-lg font-bold text-slate-50">
+                <span className="block text-[10px] uppercase text-[#a3a3a3]">Restored</span>
+                <span className="text-base font-semibold text-[#f5f5f5]">
                   {metrics.ssim_enhanced.toFixed(3)}
                 </span>
               </div>
             </div>
           ) : (
-            <p className="mt-2 text-xs text-slate-500">
-              Requires synthetic noise &gt; 0.00 for clean reference SSIM.
+            <p className="mt-2 text-xs text-[#6b6b6b]">
+              Requires synthetic noise &gt; 0.00 for reference SSIM.
             </p>
           )}
         </div>
 
-        {/* Laplacian Edge Energy */}
-        <div className="rounded-xl border border-slate-800 bg-[#0b1120] p-3.5">
+        <div className="rounded border border-[#242424] bg-[#141414] p-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-400">Laplacian Var</span>
-            <span className="rounded-md bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-              Edge Energy
-            </span>
+            <span className="text-[11px] font-medium text-[#a3a3a3]">Laplacian Var</span>
+            <span className="font-mono text-[10px] text-[#737373]">Edge Energy</span>
           </div>
-          <div className="mt-2 flex items-baseline justify-between font-mono">
+          <div className="mt-2 flex items-baseline justify-between font-mono tabular-nums">
             <div>
-              <span className="block text-[10px] uppercase text-slate-500">Input</span>
-              <span className="text-sm text-slate-300">
+              <span className="block text-[10px] uppercase text-[#6b6b6b]">Input</span>
+              <span className="text-sm text-[#a3a3a3]">
                 {metrics.laplacian_var_noisy.toFixed(1)}
               </span>
             </div>
-            <span className="text-slate-600">&rarr;</span>
+            <span className="text-[#525252]">&rarr;</span>
             <div className="text-right">
-              <span className="block text-[10px] uppercase text-cyan-400">Enhanced</span>
-              <span className="text-lg font-bold text-slate-50">
+              <span className="block text-[10px] uppercase text-[#a3a3a3]">Restored</span>
+              <span className="text-base font-semibold text-[#f5f5f5]">
                 {metrics.laplacian_var_enhanced.toFixed(1)}
               </span>
             </div>
@@ -223,49 +187,45 @@ export const MetricsPanel = memo(function MetricsPanel({
 
       {/* Timings + VRAM Telemetry */}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {/* Stage Timings */}
-        <div className="rounded-xl border border-slate-800 bg-[#0b1120] p-3.5">
-          <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-            <Clock className="h-3.5 w-3.5 text-cyan-400" />
-            <span>Sequential Stage Runtimes</span>
+        <div className="rounded border border-[#242424] bg-[#141414] p-3">
+          <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#a3a3a3]">
+            Sequential Stage Runtimes
           </div>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[11px]">
-            <div className="flex justify-between text-slate-400">
-              <span>S1 I-JEPA Load</span>
-              <span className="text-slate-200">{formatMs(timings.stage1_load_ms)}</span>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 font-mono text-[11px] tabular-nums">
+            <div className="flex justify-between text-[#737373]">
+              <span>S1 Load</span>
+              <span className="text-[#f5f5f5]">{formatMs(timings.stage1_load_ms)}</span>
             </div>
-            <div className="flex justify-between text-slate-400">
-              <span>S2 Server Start</span>
-              <span className="text-slate-200">{formatMs(timings.stage2_start_ms)}</span>
+            <div className="flex justify-between text-[#737373]">
+              <span>S2 Start</span>
+              <span className="text-[#f5f5f5]">{formatMs(timings.stage2_start_ms)}</span>
             </div>
-            <div className="flex justify-between text-slate-400">
-              <span>S1 Restore Infer</span>
-              <span className="text-cyan-300">{formatMs(timings.stage1_infer_ms)}</span>
+            <div className="flex justify-between text-[#737373]">
+              <span>S1 Infer</span>
+              <span className="text-[#f5f5f5]">{formatMs(timings.stage1_infer_ms)}</span>
             </div>
-            <div className="flex justify-between text-slate-400">
-              <span>S2 MedGemma Infer</span>
-              <span className="text-emerald-300">{formatMs(timings.stage2_infer_ms)}</span>
+            <div className="flex justify-between text-[#737373]">
+              <span>S2 Infer</span>
+              <span className="text-[#f5f5f5]">{formatMs(timings.stage2_infer_ms)}</span>
             </div>
-            <div className="flex justify-between text-slate-400">
-              <span>S1 GPU Unload</span>
-              <span className="text-slate-200">{formatMs(timings.stage1_unload_ms)}</span>
+            <div className="flex justify-between text-[#737373]">
+              <span>S1 Unload</span>
+              <span className="text-[#f5f5f5]">{formatMs(timings.stage1_unload_ms)}</span>
             </div>
-            <div className="flex justify-between text-slate-400">
-              <span>S2 Server Stop</span>
-              <span className="text-slate-200">{formatMs(timings.stage2_stop_ms)}</span>
+            <div className="flex justify-between text-[#737373]">
+              <span>S2 Stop</span>
+              <span className="text-[#f5f5f5]">{formatMs(timings.stage2_stop_ms)}</span>
             </div>
           </div>
         </div>
 
-        {/* VRAM Lifecycle */}
-        <div className="rounded-xl border border-slate-800 bg-[#0b1120] p-3.5">
-          <div className="mb-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-              <Cpu className="h-3.5 w-3.5 text-emerald-400" />
-              <span>VRAM Handover Telemetry</span>
-            </div>
-            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-400">
-              <Layers className="h-3 w-3" /> {vramCapLabel}
+        <div className="rounded border border-[#242424] bg-[#141414] p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#a3a3a3]">
+              VRAM Handover
+            </span>
+            <span className="font-mono text-[10px] tabular-nums text-[#737373]">
+              {vramCapLabel}
             </span>
           </div>
           <div className="space-y-1.5">
@@ -283,14 +243,14 @@ export const MetricsPanel = memo(function MetricsPanel({
                   key={step.label}
                   className="grid grid-cols-[105px_1fr_76px] items-center gap-2 text-[11px]"
                 >
-                  <span className="truncate text-slate-400">{step.label}</span>
-                  <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                  <span className="truncate text-[#737373]">{step.label}</span>
+                  <div className="h-1.5 overflow-hidden rounded-sm bg-[#242424]">
                     <div
-                      className={`h-full rounded-full ${step.accent}`}
+                      className={`h-full ${step.barClass}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <span className="text-right font-mono text-slate-200">
+                  <span className="text-right font-mono tabular-nums text-[#e5e5e5]">
                     {hasValue ? `${(step.value as number).toFixed(0)} MiB` : "N/A"}
                   </span>
                 </div>

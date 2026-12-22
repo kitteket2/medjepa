@@ -1,5 +1,4 @@
 import { memo } from "react";
-import { ShieldAlert } from "lucide-react";
 
 interface DisclaimerBannerProps {
   disclaimer?: string | null;
@@ -19,21 +18,17 @@ export const DisclaimerBanner = memo(function DisclaimerBanner({
     <div
       role="note"
       aria-label="Medical Disclaimer"
-      className={`border-amber-500/30 bg-amber-950/35 text-amber-100 ${
-        compact
-          ? "border-b px-4 py-2 text-xs"
-          : "rounded-xl border px-4 py-3 text-xs sm:text-sm"
+      className={`border-t border-[#242424] bg-[#0d0d0d] text-[#737373] ${
+        compact ? "px-4 py-1.5 text-[11px]" : "px-4 py-2 text-[11px]"
       }`}
     >
-      <div className="mx-auto flex max-w-[1440px] items-start gap-2.5 sm:items-center">
-        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400 sm:mt-0" />
-        <p className="leading-relaxed">
-          <span className="font-semibold uppercase tracking-wider text-amber-300">
-            Research Prototype Only:
-          </span>{" "}
-          {text}
-        </p>
-      </div>
+      <p className="leading-relaxed">
+        <span className="font-mono uppercase tracking-wider text-[#a3a3a3]">
+          Research Use Only
+        </span>
+        <span className="mx-2 text-[#404040]">&middot;</span>
+        <span>{text}</span>
+      </p>
     </div>
   );
 });

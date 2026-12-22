@@ -5,7 +5,6 @@ import { ClinicalReportView } from "./components/ClinicalReportView";
 import { ControlPanel } from "./components/ControlPanel";
 import { DisclaimerBanner } from "./components/DisclaimerBanner";
 import { HeaderBar } from "./components/HeaderBar";
-import { MetricsPanel } from "./components/MetricsPanel";
 import type {
   ActiveStage,
   AnalyzeResponse,
@@ -404,9 +403,7 @@ export function App() {
   const effectiveDisclaimer = result?.disclaimer ?? health?.disclaimer ?? null;
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <DisclaimerBanner disclaimer={effectiveDisclaimer} compact />
-
+    <div className="flex min-h-screen flex-col bg-[#090909] text-[#f5f5f5]">
       <HeaderBar
         health={health}
         healthError={healthError}
@@ -415,75 +412,68 @@ export function App() {
         onRefreshHealth={handleRefreshHealthClick}
       />
 
-      <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-5 sm:px-6">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
-          {/* Left Column: Controls */}
-          <div className="lg:sticky lg:top-5 lg:self-start">
-            <ControlPanel
-              modality={modality}
-              onModalityChange={handleModalityChange}
-              presets={presets}
-              presetsLoading={presetsLoading}
-              presetsError={presetsError}
-              onRetryPresets={handleRetryPresetsClick}
-              selectedPresetId={selectedPresetId}
-              onSelectPreset={handleSelectPreset}
-              uploadedFile={uploadedFile}
-              uploadedPreviewUrl={uploadedPreviewUrl}
-              onFileSelected={handleFileSelected}
-              onClearUpload={handleClearUpload}
-              applySyntheticNoise={applySyntheticNoise}
-              onApplySyntheticNoiseChange={setApplySyntheticNoise}
-              noiseLevel={noiseLevel}
-              onNoiseLevelChange={handleNoiseLevelChange}
-              compareNoisy={compareNoisy}
-              onCompareNoisyChange={setCompareNoisy}
-              clinicalContext={clinicalContext}
-              onClinicalContextChange={setClinicalContext}
-              isRunning={isRunning}
-              activeStage={polledStage}
-              canRun={canRun}
-              errorMessage={analyzeError}
-              onRunPipeline={handleRunPipelineClick}
-              onCancelPipeline={handleCancelPipeline}
-            />
-          </div>
+      <main className="grid flex-1 grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_400px]">
+        {/* Left Study Rail (280px) */}
+        <div className="border-b border-[#242424] lg:border-b-0 lg:border-r">
+          <ControlPanel
+            modality={modality}
+            onModalityChange={handleModalityChange}
+            presets={presets}
+            presetsLoading={presetsLoading}
+            presetsError={presetsError}
+            onRetryPresets={handleRetryPresetsClick}
+            selectedPresetId={selectedPresetId}
+            onSelectPreset={handleSelectPreset}
+            uploadedFile={uploadedFile}
+            uploadedPreviewUrl={uploadedPreviewUrl}
+            onFileSelected={handleFileSelected}
+            onClearUpload={handleClearUpload}
+            applySyntheticNoise={applySyntheticNoise}
+            onApplySyntheticNoiseChange={setApplySyntheticNoise}
+            noiseLevel={noiseLevel}
+            onNoiseLevelChange={handleNoiseLevelChange}
+            compareNoisy={compareNoisy}
+            onCompareNoisyChange={setCompareNoisy}
+            clinicalContext={clinicalContext}
+            onClinicalContextChange={setClinicalContext}
+            isRunning={isRunning}
+            activeStage={polledStage}
+            canRun={canRun}
+            errorMessage={analyzeError}
+            onRunPipeline={handleRunPipelineClick}
+            onCancelPipeline={handleCancelPipeline}
+          />
+        </div>
 
-          {/* Right Column: Visual Inspector, Metrics, Clinical Reports */}
-          <div className="space-y-5">
-            <BeforeAfterSlider
-              images={result?.images ?? null}
-              noiseApplied={result?.noise_applied ?? false}
-              noiseType={result?.noise_type ?? "none"}
-              noiseLevel={result?.noise_level ?? 0}
-              modality={result?.modality ?? modality}
-              selectedModality={modality}
-              isStaleResult={isStaleResult}
-              previewImageUrl={activePreviewUrl}
-              previewLabel={activePreviewLabel}
-            />
+        {/* Center Dominant Scan Viewport */}
+        <div className="min-w-0 border-b border-[#242424] xl:border-b-0">
+          <BeforeAfterSlider
+            images={result?.images ?? null}
+            metrics={result?.metrics ?? null}
+            noiseApplied={result?.noise_applied ?? false}
+            noiseType={result?.noise_type ?? "none"}
+            noiseLevel={result?.noise_level ?? 0}
+            modality={result?.modality ?? modality}
+            selectedModality={modality}
+            isStaleResult={isStaleResult}
+            previewImageUrl={activePreviewUrl}
+            previewLabel={activePreviewLabel}
+          />
+        </div>
 
-            <MetricsPanel
-              metrics={result?.metrics ?? null}
-              timings={result?.timings_ms ?? null}
-              vramTelemetry={result?.vram_telemetry ?? null}
-              noiseApplied={result?.noise_applied ?? false}
-              vramTotalMb={health?.vram_total_mb ?? null}
-            />
-
-            <ClinicalReportView
-              reportEnhanced={result?.report_enhanced ?? null}
-              reportNoisy={result?.report_noisy ?? null}
-              comparisonSummary={result?.comparison_summary ?? null}
-              medgemmaModel={result?.medgemma_model ?? null}
-              requestId={result?.request_id ?? null}
-              noiseApplied={result?.noise_applied ?? false}
-            />
-          </div>
+        {/* Right Radiology Report Pane (400px on xl) */}
+        <div className="min-w-0 lg:col-span-2 xl:col-span-1 xl:border-l xl:border-[#242424]">
+          <ClinicalReportView
+            reportEnhanced={result?.report_enhanced ?? null}
+            reportNoisy={result?.report_noisy ?? null}
+            comparisonSummary={result?.comparison_summary ?? null}
+            requestId={result?.request_id ?? null}
+            noiseApplied={result?.noise_applied ?? false}
+          />
         </div>
       </main>
 
-      <footer className="mx-auto w-full max-w-[1440px] px-4 pb-6 pt-2 sm:px-6">
+      <footer>
         <DisclaimerBanner disclaimer={effectiveDisclaimer} />
       </footer>
     </div>

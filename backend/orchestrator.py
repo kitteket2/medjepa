@@ -403,6 +403,64 @@ def _default_noise_fn(clean: np.ndarray, modality: Modality, noise_level: float)
     return apply_medical_noise(clean, modality=modality, noise_level=noise_level)
 
 
+def _format_vram_mb(val: float | None) -> str:
+    return f"{val:.1f} MiB" if val is not None else "N/A"
+
+
+def _format_pipeline_telemetry(response: AnalyzeResponse) -> str:
+    """Format quantitative restoration, runtime, and 5-stage VRAM telemetry for terminal output."""
+    m = response.metrics
+    t = response.timings_ms
+    v = response.vram_telemetry
+
+    if response.noise_applied:
+        noise_str = f"{response.noise_type} (level={response.noise_level:.2f})"
+        metrics_str = (
+            f"PSNR {m.psnr_noisy_db:.2f} -> {m.psnr_enhanced_db:.2f} dB ({m.psnr_gain_db:+.2f} dB) | "
+            f"SSIM {m.ssim_noisy:.4f} -> {m.ssim_enhanced:.4f} ({m.ssim_gain:+.4f}) | "
+            f"LapVar {m.laplacian_var_noisy:.1f} -> {m.laplacian_var_enhanced:.1f}"
+        )
+    else:
+        noise_str = "none (raw input)"
+        metrics_str = (
+            f"PSNR N/A | SSIM N/A | "
+            f"LapVar {m.laplacian_var_noisy:.1f} -> {m.laplacian_var_enhanced:.1f}"
+        )
+
+    vram_str = (
+        f"base {_format_vram_mb(v.baseline_mb)} -> "
+        f"S1 peak {_format_vram_mb(v.peak_stage1_mb)} -> "
+        f"after S1 {_format_vram_mb(v.after_stage1_unload_mb)} -> "
+        f"S2 peak {_format_vram_mb(v.peak_stage2_mb)} -> "
+        f"after S2 {_format_vram_mb(v.after_stage2_unload_mb)}"
+    )
+
+    lines = [
+        "================ MedJEPA Pipeline Telemetry ================",
+        f"Request : {response.request_id} | Modality: {response.modality.upper()} | Model: {response.medgemma_model}",
+        f"Noise   : {noise_str}",
+        f"Metrics : {metrics_str}",
+        (
+            f"Timings : S1(load={t.stage1_load_ms:.1f}ms, infer={t.stage1_infer_ms:.1f}ms, "
+            f"unload={t.stage1_unload_ms:.1f}ms) | "
+            f"S2(start={t.stage2_start_ms:.1f}ms, infer={t.stage2_infer_ms:.1f}ms, "
+            f"stop={t.stage2_stop_ms:.1f}ms) | "
+            f"Total={t.total_ms:.1f}ms ({t.total_ms / 1000.0:.2f}s)"
+        ),
+        f"VRAM    : {vram_str}",
+        "============================================================",
+    ]
+    return "\n".join(lines)
+
+
+def _log_pipeline_telemetry(response: AnalyzeResponse) -> None:
+    """Emit structured pipeline telemetry to `logger.info` and stdout when uvicorn has no root handler."""
+    block = _format_pipeline_telemetry(response)
+    logger.info("\n%s", block)
+    if not logger.hasHandlers():
+        print(block, flush=True)
+
+
 class VRAMOrchestrator:
     """Serializes GPU workloads and enforces Stage 1 -> unload -> Stage 2 -> stop."""
 
@@ -661,7 +719,7 @@ class VRAMOrchestrator:
 
                 total_ms = (time.perf_counter() - t_total_start) * 1000.0
 
-                return AnalyzeResponse(
+                response = AnalyzeResponse(
                     request_id=request_id,
                     modality=modality,
                     noise_applied=noise_applied,
@@ -704,5 +762,7 @@ class VRAMOrchestrator:
                     comparison_summary=stage2_result.get("comparison_summary"),
                     disclaimer=ANALYZE_DISCLAIMER,
                 )
+                _log_pipeline_telemetry(response)
+                return response
             finally:
                 self.active_stage = "idle"
