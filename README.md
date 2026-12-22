@@ -3,33 +3,204 @@
 > **100% local, privacy-preserving medical imaging pipeline combining a fine-tuned I-JEPA restorer with MedGemma 2 E4B to denoise degraded MRI, X-ray, and CT scans and generate structured clinical vision insights on a single 8 GB consumer GPU.**
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/badge/Release-v1.0.0-8b5cf6.svg)](https://github.com/kitteket2/medjepa/releases/tag/v1.0.0)
 [![Hardware](https://img.shields.io/badge/Tested_GPU-RTX_3070_8GB-76b900.svg)](#measured-benchmarks-rtx-3070-laptop-8-gb-vram)
-[![Stage 1](https://img.shields.io/badge/Stage_1-I--JEPA_ViT--H%2F14_%2B_LoRA-06b6d4.svg)](#stage-1-semantic-medical-restoration-fine-tuned-i-jepa)
-[![Stage 2](https://img.shields.io/badge/Stage_2-MedGemma_2_E4B_Q4__K__M-10b981.svg)](#stage-2-local-clinical-vision-analysis-medgemma-2)
+[![Stage 1](https://img.shields.io/badge/Stage_1-I--JEPA_ViT--H%2F14_%2B_LoRA-06b6d4.svg)](#architecture)
+[![Stage 2](https://img.shields.io/badge/Stage_2-MedGemma_2_E4B_Q4__K__M-10b981.svg)](#architecture)
 
 > **Medical Disclaimer:** MedJEPA is an open-source research and educational prototype. It is **NOT** a certified medical device and must not be used for clinical diagnosis or patient management.
+
+**Contents:** [Overview](#overview) · [Quick Start (Step-by-Step)](#quick-start-step-by-step) · [How to Use the App](#how-to-use-the-app) · [Configuration](#configuration) · [Troubleshooting](#troubleshooting) · [Architecture](#architecture) · [Measured Benchmarks](#measured-benchmarks-rtx-3070-laptop-8-gb-vram) · [Training, Evaluation & Tests](#training-evaluation--tests) · [HTTP API Contract](#http-api-contract) · [Repository Structure](#repository-structure)
 
 ---
 
 ## Overview
 
-Clinical scans acquired in low-dose, portable, or resource-constrained settings often suffer from modality-specific noise and motion artifacts, while strict patient-privacy rules (HIPAA/GDPR) prevent uploading raw scans to external cloud APIs. **MedJEPA** solves both constraints locally on an **8 GB VRAM laptop GPU** without ever transmitting patient data off-device:
+Clinical scans acquired in low-dose, portable, or resource-constrained settings often suffer from modality-specific noise and motion artifacts, while patient-privacy rules (HIPAA/GDPR) prevent sending raw scans to external cloud APIs. **MedJEPA** runs completely offline on a single **8 GB VRAM consumer GPU**:
 
-1. **Stage 1 — Semantic Medical Restoration (`ml/enhancer.py`):** Fine-tuned `facebook/ijepa_vith14_1k` (`bfloat16` + LoRA `r=8, alpha=16` on the last 4 ViT blocks `28..31`) paired with a multi-scale `ResidualUNetDecoder` (`restored = clamp(noisy + residual)`). Trained with pixel L1, differentiable 2D SSIM, and **JEPA latent consistency loss** to remove Rician (MRI), Poisson-Gaussian shot noise (X-Ray), and low-dose Poisson-Gaussian + motion blur (CT) while preserving subtle anatomical boundaries.
-2. **Strict Sequential VRAM Handover (`backend/orchestrator.py`):** An `asyncio.Lock`-serialized orchestrator guarantees that Stage 1 and Stage 2 **never** share GPU memory simultaneously. After restoration, I-JEPA is moved to CPU, references are dropped, and `gc.collect()` + `torch.cuda.empty_cache()` + `torch.cuda.ipc_collect()` restore VRAM to baseline before Stage 2 starts.
-3. **Stage 2 — Local Multimodal Clinical Vision Analysis (`backend/llama_client.py`):** Launches `/usr/bin/llama-server` (`llama.cpp-cuda-git`) on demand with quantized **MedGemma 2 E4B** (`medgemma-2-E4B-it-Q4_K_M.gguf` + `mmproj-medgemma-2-E4B-it-Q8_0.gguf`, `--reasoning off`, `-ngl auto --fit on --fit-target 512`), producing a structured `ClinicalReport` and an optional **Before vs After** comparison contrasting the noisy baseline against the I-JEPA restored scan.
-
----
-
-## Architecture
+1. **Stage 1 — Semantic Medical Restoration (`ml/enhancer.py`):** Fine-tuned `facebook/ijepa_vith14_1k` (`bfloat16` + LoRA `r=8, alpha=16` on ViT blocks `28..31`) + multi-scale `ResidualUNetDecoder` (`restored = clamp(noisy + residual)`), trained with `L1 + (1 - SSIM) + JEPA latent consistency loss` to suppress Rician (MRI), Poisson-Gaussian (X-Ray), and Poisson-Gaussian + motion blur (CT) noise while preserving anatomical edges.
+2. **Strict Sequential VRAM Handover (`backend/orchestrator.py`):** Serialized via `asyncio.Lock`. After Stage 1, I-JEPA is moved to CPU and freed (`gc.collect()` + `torch.cuda.empty_cache()` + `torch.cuda.ipc_collect()`) so Stage 1 and Stage 2 **never** share GPU memory simultaneously.
+3. **Stage 2 — Local Clinical Vision Analysis (`backend/llama_client.py`):** Launches `llama-server` (`llama.cpp` CUDA) on demand with **MedGemma 2 E4B** (`Q4_K_M` + `mmproj`, `--reasoning off`), produces a structured clinical report, and optionally compares **Before (noisy)** vs **After (I-JEPA restored)** analyses before stopping the server to release VRAM.
 
 ```mermaid
 flowchart LR
     A["Noisy Medical Scan<br/>(MRI / X-Ray / CT)"] --> B["Stage 1: Fine-tuned I-JEPA Restorer<br/>(GPU ~2.1 GiB)"]
     B --> C["Full Unload +<br/>torch.cuda.empty_cache()"]
-    C --> D["Stage 2: MedGemma 2 E4B Q4_K_M<br/>via /usr/bin/llama-server (GPU ~4.9 GiB)"]
+    C --> D["Stage 2: MedGemma 2 E4B Q4_K_M<br/>via llama-server (GPU ~4.9 GiB)"]
     D --> E["Structured Clinical Report +<br/>Before/After PSNR &amp; SSIM"]
 ```
+
+---
+
+## Quick Start (Step-by-Step)
+
+### Prerequisites
+
+| Requirement | Minimum / Tested |
+|---|---|
+| **OS** | Linux (tested on Arch Linux x86_64; works on Ubuntu/Debian/WSL2) |
+| **GPU** | NVIDIA GPU with **≥ 8 GB VRAM** and working CUDA driver (`nvidia-smi`) |
+| **Disk Space** | **~10 GB free** (~5.8 GB MedGemma 2 GGUF + ~2.5 GB cached I-JEPA base model on first run + venv/node_modules) |
+| **Python** | Python **3.11+** (tested on 3.14) |
+| **Node.js** | Node.js **20+** and `npm` |
+| **`llama.cpp`** | Recent `llama-server` with CUDA, `--mmproj`, `--fit`, and `--reasoning` support (Gemma 4 architecture) |
+
+### Step 1: Install `llama-server` (`llama.cpp` with CUDA)
+
+Check if `llama-server` is already installed:
+```bash
+which llama-server && llama-server --version
+```
+
+If not installed:
+- **Arch Linux (AUR):**
+  ```bash
+  yay -S llama.cpp-cuda-git
+  # Installs /usr/bin/llama-server
+  ```
+- **Ubuntu / Debian / Other Linux (build from source with CUDA):**
+  ```bash
+  git clone https://github.com/ggml-org/llama.cpp.git
+  cd llama.cpp
+  cmake -B build -DGGML_CUDA=ON -DCMAKE_BUILD_TYPE=Release
+  cmake --build build --target llama-server -j
+  # Binary will be at: $(pwd)/build/bin/llama-server
+  ```
+  *(Alternatively, download a recent Linux CUDA release binary from [ggml-org/llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases) and set `LLAMA_SERVER_BIN` in `.env`.)*
+
+### Step 2: Clone the Repository & Install Python Dependencies
+
+```bash
+git clone https://github.com/kitteket2/medjepa.git
+cd medjepa
+
+python3 -m venv .venv
+.venv/bin/python -m ensurepip --upgrade
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -r requirements.txt
+```
+
+Verify PyTorch sees your NVIDIA GPU:
+```bash
+.venv/bin/python -c "import torch; print('CUDA:', torch.cuda.is_available(), '| GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'none')"
+```
+> If `CUDA: False` on Linux, install a CUDA-enabled PyTorch wheel matching your driver from [pytorch.org/get-started/locally](https://pytorch.org/get-started/locally/) inside `.venv`.
+
+### Step 3: Create `.env`
+
+```bash
+cp .env.example .env
+```
+
+If your `llama-server` binary is not at `/usr/bin/llama-server`, update `LLAMA_SERVER_BIN` in `.env`:
+```env
+LLAMA_SERVER_BIN=/path/to/llama-server
+```
+
+### Step 4: Download MedGemma Weights (~5.8 GB, No HF Token Needed)
+
+- **Stage 1 weights (`ml/checkpoints/ijepa_med_restorer.pt`, 23.44 MB)** are **already included** in this repository (and mirrored in [Release v1.0.0](https://github.com/kitteket2/medjepa/releases/tag/v1.0.0)). On your **first** analysis run, Hugging Face will automatically cache the frozen `facebook/ijepa_vith14_1k` backbone (~2.5 GB) into `~/.cache/huggingface`.
+- **Stage 2 weights (MedGemma 2 E4B `Q4_K_M` + `mmproj`):** run the resumable download script (verifies file size and `GGUF` magic headers):
+  ```bash
+  bash scripts/download_medgemma.sh
+  ```
+  This saves `medgemma-2-E4B-it-Q4_K_M.gguf` (~5.3 GB) and `mmproj-medgemma-2-E4B-it-Q8_0.gguf` (~534 MB) into `models/medgemma/`.
+
+  > **Tight VRAM or older `llama.cpp` fallback:** Download the lighter MedGemma 1.5 4B model (~3.4 GB) instead:
+  > ```bash
+  > MEDGEMMA_VARIANT=1.5 bash scripts/download_medgemma.sh
+  > ```
+  > When `MEDGEMMA_VARIANT=auto` (default), the backend automatically detects and uses MedGemma 1.5 if only 1.5 files are present (or set `MEDGEMMA_VARIANT=1.5` in `.env`).
+
+### Step 5: Install Frontend Dependencies & Launch
+
+```bash
+cd frontend && npm ci && cd ..
+bash scripts/run_dev.sh
+```
+
+`scripts/run_dev.sh` launches both services and shuts them down cleanly on `Ctrl+C`:
+- **Web UI:** [http://127.0.0.1:5173](http://127.0.0.1:5173) *(Vite proxies `/api/*` → `:8000`)*
+- **FastAPI Backend:** [http://127.0.0.1:8000](http://127.0.0.1:8000) *(Swagger UI at `/docs`)*
+
+<details>
+<summary>Alternative: Start Backend and Frontend in Separate Terminals</summary>
+
+Terminal 1 (Backend on `:8000`):
+```bash
+.venv/bin/python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000
+```
+
+Terminal 2 (Frontend on `:5173`):
+```bash
+cd frontend
+npm run dev -- --host 127.0.0.1 --port 5173
+```
+</details>
+
+### Step 6: Verify Health
+
+In another terminal, check `/api/health`:
+```bash
+curl -s http://127.0.0.1:8000/api/health | python3 -m json.tool
+```
+You should see:
+- `"status": "ok"`
+- `"gpu_available": true`
+- `"ijepa_checkpoint_ready": true`
+- `"medgemma_weights_ready": true`
+
+---
+
+## How to Use the App
+
+1. Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
+2. Choose one of the **6 bundled presets** across **MRI**, **X-Ray**, and **CT** (or drag-and-drop your own PNG/JPEG/BMP/WEBP/TIFF scan up to 15 MB).
+3. Adjust the **Synthetic Noise** slider (`0.00` to `1.00`, default `0.35`) to test real-time denoising + PSNR/SSIM calculation, or set it to `0.00` to restore an already noisy uploaded scan without adding synthetic noise.
+4. Keep **Compare Noisy vs Enhanced** enabled to see how MedGemma 2's report changes before and after I-JEPA restoration.
+5. Click **Run Pipeline** (~13–16 seconds total on RTX 3070 after first-run backbone cache):
+   - Drag the interactive **Before / After** slider to inspect fine anatomical details.
+   - Review **PSNR / SSIM** gains, per-stage latencies, and **5-point VRAM telemetry** proving clean GPU handover.
+   - Compare the structured **MedGemma 2** clinical reports side by side.
+
+---
+
+## Configuration
+
+All runtime settings live in `.env` (see [`.env.example`](.env.example)):
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `MEDJEPA_HOST` / `MEDJEPA_PORT` | `127.0.0.1` / `8000` | FastAPI listen address and port |
+| `IJEPA_CHECKPOINT` | `ml/checkpoints/ijepa_med_restorer.pt` | Path to fine-tuned I-JEPA LoRA + decoder checkpoint |
+| `LLAMA_SERVER_BIN` | `/usr/bin/llama-server` | Path to CUDA `llama-server` executable |
+| `LLAMA_SERVER_PORT` | `8081` | Internal localhost port for on-demand `llama-server` |
+| `MEDGEMMA_VARIANT` | `auto` | `auto`, `2` (MedGemma 2 E4B), or `1.5` (MedGemma 1.5 4B) |
+| `MEDGEMMA_MODEL_PATH` | `models/medgemma/medgemma-2-E4B-it-Q4_K_M.gguf` | Override GGUF model file path |
+| `MEDGEMMA_MMPROJ_PATH` | `models/medgemma/mmproj-medgemma-2-E4B-it-Q8_0.gguf` | Override vision projector GGUF path |
+| `MEDGEMMA_NGL` | `auto` | GPU layer offload strategy passed to `llama-server` |
+| `MEDGEMMA_CTX_SIZE` | `2048` | Context window for multimodal prompts (lower to `1024` if VRAM is tight) |
+| `MEDGEMMA_FIT_TARGET_MB` | `512` | Free VRAM reserve target passed to `--fit-target` |
+| `MEDGEMMA_MMPROJ_OFFLOAD` | `true` | Offload vision projector to GPU (auto-falls back to CPU on CUDA OOM) |
+| `LLAMA_STARTUP_TIMEOUT_S` | `90.0` | Max seconds to wait for `llama-server /health` |
+| `LLAMA_REQUEST_TIMEOUT_S` | `120.0` | Max seconds per MedGemma inference request |
+
+---
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `/api/health` returns `"status": "degraded"` | Check `ijepa_checkpoint_ready` and `medgemma_weights_ready` in the JSON response. Run `bash scripts/download_medgemma.sh` if MedGemma weights are missing, or verify `IJEPA_CHECKPOINT` exists. |
+| `llama-server` not found (`FileNotFoundError`) | Install `llama.cpp` with CUDA (Step 1) and set `LLAMA_SERVER_BIN=/full/path/to/llama-server` in `.env`. |
+| `llama-server` rejects `--reasoning` or `gemma4` | Your `llama.cpp` build is too old for MedGemma 2 E4B. Update `llama.cpp` to a current build, or switch to MedGemma 1.5 (`MEDGEMMA_VARIANT=1.5 bash scripts/download_medgemma.sh` and set `MEDGEMMA_VARIANT=1.5` in `.env`). |
+| First analysis takes 1–3 minutes | On the very first Stage 1 run, Hugging Face downloads `facebook/ijepa_vith14_1k` (~2.5 GB) into `~/.cache/huggingface`. Subsequent runs take ~13–16 s total. |
+| CUDA Out-Of-Memory on 6–8 GB GPU (desktop apps using VRAM) | Close heavy GPU apps (browsers/games), set `MEDGEMMA_MMPROJ_OFFLOAD=false` and `MEDGEMMA_CTX_SIZE=1024` in `.env`, or use `MEDGEMMA_VARIANT=1.5`. |
+| Port `8000` or `5173` already in use | Stop the conflicting process, or change `MEDJEPA_PORT` in `.env` (and update `frontend/vite.config.ts` proxy target accordingly). |
+
+---
+
+## Architecture
 
 ### Stage 1: Semantic Medical Restoration (Fine-tuned I-JEPA)
 - **Backbone:** `facebook/ijepa_vith14_1k` (`hidden_size=1280`, `224x224` RGB, `14x14` patches → `256` tokens reshaped to `16x16` latent map). Loaded in `torch.bfloat16` with base parameters frozen and **LoRA** (`r=8`, `lora_alpha=16`, `lora_dropout=0.05`) attached to Q/K/V projections of ViT blocks `28, 29, 30, 31`.
@@ -40,7 +211,7 @@ flowchart LR
 - **Compact Checkpoint:** `ml/checkpoints/ijepa_med_restorer.pt` stores only the trainable LoRA + decoder state dicts (**23.44 MB**).
 
 ### Stage 2: Local Clinical Vision Analysis (MedGemma 2)
-- **Runtime:** `/usr/bin/llama-server` (`llama.cpp` CUDA) launched per request as an isolated process group (`start_new_session=True`), terminated cleanly with `SIGTERM` → `SIGKILL` in `finally:` blocks.
+- **Runtime:** `llama-server` (`llama.cpp` CUDA) launched per request as an isolated process group (`start_new_session=True`), terminated cleanly with `SIGTERM` → `SIGKILL` in `finally:` blocks.
 - **Gemma 4 Reasoning Guard:** `medgemma-2-E4B-it` uses `model_type: gemma4`; `--reasoning off` disables verbose thinking blocks, and `backend/prompts.py` strips any residual thought/fence tokens before parsing the structured JSON report.
 - **OOM & Variant Resilience:** If `llama-server` hits CUDA OOM with `--mmproj` on GPU, `LlamaServerClient` automatically retries once with `--no-mmproj-offload`. Setting `MEDGEMMA_VARIANT=1.5` (or `auto` when only 1.5 weights exist) falls back to `medgemma-1.5-4b-it-Q4_K_M`.
 
@@ -48,7 +219,7 @@ flowchart LR
 
 ## Measured Benchmarks (RTX 3070 Laptop, 8 GB VRAM)
 
-All benchmarks below were measured on an **NVIDIA GeForce RTX 3070 Laptop GPU (8192 MiB VRAM)**, **AMD Ryzen 5 5600**, **15 GiB RAM**, Arch Linux, Python 3.14.10.
+All benchmarks below were measured on an **NVIDIA GeForce RTX 3070 Laptop GPU (8192 MiB VRAM)**, **AMD Ryzen 5 5600**, **15 GiB RAM**, Arch Linux.
 
 ### 1. Offline Multi-Modality Restoration (`ml/checkpoints/eval_metrics.json`)
 
@@ -80,72 +251,29 @@ Full sequential run (`Stage 1 I-JEPA → Unload → Stage 2 MedGemma 2 E4B Q4_K_
 | **X-Ray** | `xray_sample_1` | `23.69 → 25.17 dB` (`+1.48`) | `0.404 → 0.793` (`+0.389`) | `2.64s / 11.36s / 14.25s` | `670 / 2106 / 670 / 4892 / 670 MiB` | **PASS** |
 | **CT** | `ct_sample_1` | `23.62 → 26.71 dB` (`+3.08`) | `0.579 → 0.878` (`+0.299`) | `1.90s / 11.14s / 13.29s` | `670 / 2106 / 675 / 4892 / 670 MiB` | **PASS** |
 
-- **Peak VRAM:** `2106 MiB` (~2.06 GiB) in Stage 1 and `4892 MiB` (~4.78 GiB) in Stage 2 — leaving **> 3.2 GiB headroom** inside the 8192 MiB budget with zero OOMs.
-- **Clean Handover:** Post-Stage-1 and Post-Stage-2 VRAM both return to `670–675 MiB` (desktop compositor baseline).
+- **Peak VRAM:** `2106 MiB` (~2.06 GiB) in Stage 1 and `4892 MiB` (~4.78 GiB) in Stage 2 — leaving **> 3.2 GiB headroom** inside 8192 MiB with zero OOMs.
+- **Clean Handover:** Post-Stage-1 and Post-Stage-2 VRAM both return to desktop baseline (`670–675 MiB`).
 
 ---
 
-## Setup & Launch Instructions
+## Training, Evaluation & Tests
 
-### Prerequisites
-- **GPU:** NVIDIA GPU with ≥ 8 GB VRAM and up-to-date CUDA driver
-- **`llama.cpp` server:** `/usr/bin/llama-server` (e.g., `llama.cpp-cuda-git` with `--mmproj` and `--reasoning` support)
-- **Python:** Python 3.11+ (tested on Python 3.14.10)
-- **Node.js:** Node 20+ and `npm`
+Pre-trained weights (`ml/checkpoints/ijepa_med_restorer.pt`) and demo presets (`demo_samples/`) are already committed. To retrain, re-evaluate, or run the full verification suite:
 
-### 1. Python Virtual Environment & Dependencies
 ```bash
-python3 -m venv .venv
-.venv/bin/python -m ensurepip --upgrade
-.venv/bin/pip install --upgrade pip
-.venv/bin/pip install -r requirements.txt
-```
+# Retrain I-JEPA (bf16 + LoRA) + ResidualUNetDecoder on MedMNIST (~20 min on RTX 3070, ~3.9 GiB peak VRAM)
+.venv/bin/python -m ml.train --epochs 10 --samples-per-modality 600 --batch-size 8 --grad-accum 2 --max-minutes 20.0
 
-### 2. Environment Configuration (`.env`)
-Copy `.env.example` to `.env` and adjust paths or tuning flags if needed:
-```bash
-cp .env.example .env
-```
-Key variables in `.env.example`:
-- `MEDJEPA_HOST=127.0.0.1`, `MEDJEPA_PORT=8000`
-- `IJEPA_CHECKPOINT=ml/checkpoints/ijepa_med_restorer.pt`
-- `LLAMA_SERVER_BIN=/usr/bin/llama-server`, `LLAMA_SERVER_PORT=8081`
-- `MEDGEMMA_VARIANT=auto` (`auto | 2 | 1.5`; automatically falls back to MedGemma 1.5 4B if only 1.5 files exist)
-- `MEDGEMMA_CTX_SIZE=2048`, `MEDGEMMA_FIT_TARGET_MB=512`, `MEDGEMMA_MMPROJ_OFFLOAD=true`
-
-### 3. Download MedGemma 2 E4B Weights (GGUF + Multimodal Projector)
-```bash
-bash scripts/download_medgemma.sh
-```
-This downloads `medgemma-2-E4B-it-Q4_K_M.gguf` and `mmproj-medgemma-2-E4B-it-Q8_0.gguf` into `models/medgemma/` and verifies file sizes and `GGUF` magic headers. For the lighter 3.34 GB fallback model, run `MEDGEMMA_VARIANT=1.5 bash scripts/download_medgemma.sh`.
-
-### 4. (Optional) Train or Re-evaluate the I-JEPA Restorer
-Pre-trained weights (`ml/checkpoints/ijepa_med_restorer.pt`) are already included in the repo and GitHub Release. To retrain or evaluate locally:
-```bash
-# Fine-tune I-JEPA ViT-H/14 (bf16 + LoRA) + ResidualUNetDecoder on MedMNIST (~20-25 min on RTX 3070)
-.venv/bin/python -m ml.train --epochs 15 --samples-per-modality 1500
-
-# Evaluate held-out test splits and regenerate ml/checkpoints/eval_metrics.json
+# Evaluate held-out MedMNIST test splits and regenerate ml/checkpoints/eval_metrics.json
 .venv/bin/python -m ml.eval --checkpoint ml/checkpoints/ijepa_med_restorer.pt
-```
 
-### 5. Install Frontend Dependencies & Launch Full Stack
-```bash
-cd frontend && npm ci && cd ..
-bash scripts/run_dev.sh
-```
-- **Web UI:** [http://127.0.0.1:5173](http://127.0.0.1:5173) (proxies `/api/*` → `:8000`)
-- **FastAPI Backend:** [http://127.0.0.1:8000](http://127.0.0.1:8000) (OpenAPI docs at `/docs`)
-
-### 6. Verification & Test Suite
-```bash
-# Unit & mocked API/orchestrator tests (59 tests)
+# Unit & mocked API/orchestrator tests (59 tests, no GPU required)
 .venv/bin/pytest tests/ -m "not gpu_e2e" -v
 
 # Frontend TypeScript check & production build
 cd frontend && npx tsc --noEmit && npm run build && cd ..
 
-# Standalone real-GPU E2E check across MRI, X-Ray, and CT
+# Standalone real-GPU E2E verification across MRI, X-Ray, and CT
 .venv/bin/python scripts/e2e_verify.py
 
 # Real-GPU E2E pytest check
@@ -156,10 +284,10 @@ cd frontend && npx tsc --noEmit && npm run build && cd ..
 
 ## HTTP API Contract
 
-The FastAPI backend (`backend/app.py`, `backend/schemas.py`) and React frontend (`frontend/src/types/api.ts`) share the exact contract below.
+The FastAPI backend (`backend/app.py`, `backend/schemas.py`) and React frontend (`frontend/src/types/api.ts`) share the contract below:
 
 ### `GET /api/health`
-Returns GPU availability, VRAM stats, active pipeline stage, model readiness, and disclaimer.
+Returns GPU availability, VRAM stats, active pipeline stage (`"idle" | "stage1_ijepa" | "stage2_medgemma"`), model readiness, and disclaimer.
 ```json
 {
   "status": "ok",
@@ -175,11 +303,9 @@ Returns GPU availability, VRAM stats, active pipeline stage, model readiness, an
   "disclaimer": "Research and educational prototype only. Not a certified medical device; do not use for clinical diagnosis."
 }
 ```
-- `status`: `"ok"` when both I-JEPA checkpoint and MedGemma weights exist, else `"degraded"`.
-- `active_stage`: `"idle" | "stage1_ijepa" | "stage2_medgemma"`.
 
 ### `GET /api/presets` & `GET /api/presets/{preset_id}/image`
-Lists the 6 bundled MedMNIST demo presets (`mri_sample_1`, `mri_sample_2`, `xray_sample_1`, `xray_sample_2`, `ct_sample_1`, `ct_sample_2`) with base64 preview data URLs, and serves each raw `image/png` by ID (`404` if unknown).
+Lists the 6 bundled MedMNIST demo presets (`mri_sample_1`, `mri_sample_2`, `xray_sample_1`, `xray_sample_2`, `ct_sample_1`, `ct_sample_2`) with base64 previews, and serves raw `image/png` by ID (`404` if unknown).
 
 ### `POST /api/analyze`
 Accepts `multipart/form-data`:
@@ -190,11 +316,20 @@ Accepts `multipart/form-data`:
 | `preset_id` | `str \| null` | `null` | ID from `GET /api/presets`. |
 | `image_base64` | `str \| null` | `null` | Raw base64 or `data:image/...;base64,...` payload. |
 | `modality` | `"mri" \| "xray" \| "ct" \| "auto"` | `"xray"` | Imaging modality; `"auto"` infers modality from `preset_id` or `file.filename` (defaults to `"xray"`). |
-| `apply_synthetic_noise` | `bool` | `true` | Whether to inject modality-specific synthetic degradation before Stage 1. |
+| `apply_synthetic_noise` | `bool` | `true` | Inject modality-specific synthetic degradation before Stage 1. |
 | `noise_level` | `float` (`0.0–1.0`) | `0.35` | Degradation intensity (`422` if outside `[0.0, 1.0]`). |
-| `add_synthetic_noise` | `float \| null` | `null` | Optional convenience alias (`0.0–1.0`); when supplied, sets `noise_level = add_synthetic_noise` and `apply_synthetic_noise = add_synthetic_noise > 0.0`. |
-| `compare_noisy` | `bool` | `true` | When `true`, runs MedGemma 2 on both the noisy input (`report_noisy`) and restored scan (`report_enhanced`) and produces `comparison_summary`. |
+| `add_synthetic_noise` | `float \| null` | `null` | Convenience alias (`0.0–1.0`); sets `noise_level = add_synthetic_noise` and `apply_synthetic_noise = add_synthetic_noise > 0.0`. |
+| `compare_noisy` | `bool` | `true` | Runs MedGemma 2 on both noisy (`report_noisy`) and restored (`report_enhanced`) scans and generates `comparison_summary`. |
 | `clinical_context` | `str` (max 500 chars) | `""` | Optional clinical context prompt passed to MedGemma 2. |
+
+Example `curl` request:
+```bash
+curl -s -X POST http://127.0.0.1:8000/api/analyze \
+  -F "preset_id=mri_sample_1" \
+  -F "modality=mri" \
+  -F "noise_level=0.40" \
+  -F "compare_noisy=true" | python3 -m json.tool
+```
 
 **Response (`200 OK`, `AnalyzeResponse`):**
 ```json
@@ -292,11 +427,11 @@ medjepa/
 ├── backend/
 │   ├── app.py                  # FastAPI application (/api/health, /api/presets, /api/analyze)
 │   ├── config.py               # .env settings & MedGemma 2 / 1.5 resolution
-│   ├── llama_client.py         # /usr/bin/llama-server lifecycle & OOM fallback client
+│   ├── llama_client.py         # llama-server lifecycle & OOM fallback client
 │   ├── orchestrator.py         # Strict sequential 8 GB VRAM orchestrator & metrics
 │   ├── presets.py              # Demo preset store
 │   ├── prompts.py              # Clinical prompts & resilient JSON report parser
-│   └── schemas.py              # Frozen Pydantic API schemas
+│   └── schemas.py              # Pydantic API schemas
 ├── frontend/                   # Vite + React 18 + TypeScript + Tailwind dark UI (:5173)
 ├── scripts/
 │   ├── download_medgemma.sh    # Resumable Hugging Face GGUF + mmproj downloader
