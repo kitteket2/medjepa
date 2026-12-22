@@ -1,0 +1,64 @@
+{
+  "presets": [
+    {
+      "id": "mri_sample_1",
+      "filename": "mri_sample_1.png",
+      "label": "Soft-Tissue MRI / Rician Demo",
+      "modality": "mri",
+      "description": "224x224 soft-tissue MRI scan for Rician denoising and MedGemma evaluation.",
+      "default_noise_level": 0.4,
+      "source_dataset": "BreastMNIST (test)",
+      "source_index": 86
+    },
+    {
+      "id": "mri_sample_2",
+      "filename": "mri_sample_2.png",
+      "label": "Soft-Tissue MRI / Lesion Contrast",
+      "modality": "mri",
+      "description": "224x224 MRI scan with subtle tissue contrast for high-noise restoration.",
+      "default_noise_level": 0.45,
+      "source_dataset": "BreastMNIST (test)",
+      "source_index": 117
+    },
+    {
+      "id": "xray_sample_1",
+      "filename": "xray_sample_1.png",
+      "label": "Chest X-Ray / Pneumonia Demo",
+      "modality": "xray",
+      "description": "224x224 pediatric chest radiograph for Poisson-Gaussian shot denoising.",
+      "default_noise_level": 0.35,
+      "source_dataset": "PneumoniaMNIST (test)",
+      "source_index": 165
+    },
+    {
+      "id": "xray_sample_2",
+      "filename": "xray_sample_2.png",
+      "label": "Chest X-Ray / Thoracic Screening",
+      "modality": "xray",
+      "description": "224x224 thoracic X-ray scan for low-dose radiograph enhancement.",
+      "default_noise_level": 0.4,
+      "source_dataset": "PneumoniaMNIST (test)",
+      "source_index": 114
+    },
+    {
+      "id": "ct_sample_1",
+      "filename": "ct_sample_1.png",
+      "label": "Abdominal CT / Organ Slice Demo",
+      "modality": "ct",
+      "description": "224x224 abdominal CT axial slice for low-dose Poisson-Gaussian + motion deblurring.",
+      "default_noise_level": 0.4,
+      "source_dataset": "OrganAMNIST (test)",
+      "source_index": 177
+    },
+    {
+      "id": "ct_sample_2",
+      "filename": "ct_sample_2.png",
+      "label": "Abdominal CT / Cross-Section",
+      "modality": "ct",
+      "description": "224x224 CT organ window for motion-blur and streak artifact restoration.",
+      "default_noise_level": 0.45,
+      "source_dataset": "OrganAMNIST (test)",
+      "source_index": 111
+    }
+  ]
+}

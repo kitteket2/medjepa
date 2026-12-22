@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "medjepa"
+version = "1.0.0"
+description = "Local medical image restoration and clinical reasoning pipeline combining fine-tuned I-JEPA with MedGemma 2."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = [
+    "gpu_e2e: Real GPU end-to-end tests",
+]

@@ -1,0 +1,53 @@
+# MedJEPA — 2-Minute Demo Video Script (`0:00–2:00`)
+
+**Target Runtime:** 2:00 (120 seconds)  
+**Resolution / Layout:** 1080p screen capture of `http://127.0.0.1:5173` (dark medical UI) with terminal/benchmark overlays at start and end.  
+**Pre-flight before recording:**
+1. Start the local stack with `bash scripts/run_dev.sh`.
+2. Open `http://127.0.0.1:5173` in a clean browser window; confirm the header bar shows `Pipeline Idle`, `NVIDIA GeForce RTX 3070 Laptop GPU`, `I-JEPA Ready`, and `medgemma-2-E4B-it-Q4_K_M Ready`.
+
+---
+
+### `0:00 – 0:20` | Hook: Local Privacy + The 8 GB VRAM Challenge
+- **Visual:** Full-screen view of MedJEPA at `http://127.0.0.1:5173`. Hover briefly over the top amber **Research Prototype Only** disclaimer banner and the **HeaderBar** showing `8 GB VRAM Sequential` and live `NVIDIA GeForce RTX 3070 Laptop GPU` telemetry (`~0.65 / 8.0 GiB`).
+- **Spoken Narration:**
+  > "Low-dose medical scans—like portable X-rays, abdominal CTs, or soft-tissue MRIs—are noisy, but sending patient scans to cloud AI violates strict privacy rules. We built **MedJEPA**: a 100% local, offline pipeline that restores degraded scans with a fine-tuned **I-JEPA ViT-H/14** model and analyzes them with **MedGemma 2 E4B**—all on a single 8-gigabyte RTX 3070 laptop GPU. Because a Vision Transformer and a 4-billion-parameter multimodal LLM can't fit in 8 gigabytes at once, MedJEPA orchestrates them **strictly sequentially** with full GPU memory unloading in between."
+
+---
+
+### `0:20 – 0:45` | Selecting Modality, Presets & Synthetic Noise
+- **Visual:**
+  1. In the left **ControlPanel**, click through the three modality buttons (`MRI`, `X-Ray`, `CT`) to highlight the modality-specific noise tags (`Rician magnitude noise`, `Poisson shot + Gaussian`, `Low-dose Poisson + motion`), then select **`Soft-Tissue MRI / Rician Demo`** (`mri_sample_1`).
+  2. Point cursor briefly at the **Or Upload Custom Scan** dropzone (`PNG, JPEG, BMP, WEBP, TIFF • Max 15 MB`).
+  3. Toggle **Synthetic Noise Injection** ON and drag **Degradation Intensity** to `0.40`.
+  4. Ensure **Compare Noisy vs Enhanced Report** is toggled ON, and optionally type `"Assess tissue margin clarity"` into **Optional Clinical Context**.
+- **Spoken Narration:**
+  > "In the dark clinical UI, we can drag and drop any scan or pick from our bundled MRI, X-ray, and CT presets. Let's select this soft-tissue MRI scan and inject realistic Rician magnitude noise at intensity `0.40`. We also enable **Compare Noisy vs Enhanced Report** so MedGemma 2 evaluates both the degraded scan and the restored output side by side."
+
+---
+
+### `0:45 – 1:15` | Live Sequential Execution & VRAM Handover
+- **Visual:**
+  1. Click the cyan-emerald **`Run Pipeline`** button.
+  2. Keep the camera on the **HeaderBar** status pill and the **Sequential 8 GB VRAM Execution** progress card as it transitions live:
+     - `Stage 1: I-JEPA Restoring & Unloading GPU...` (~2.6s; VRAM rises to ~2.1 GiB, then drops back to ~670 MiB).
+     - `Stage 2: MedGemma 2 Analyzing via llama-server...` (~12s; `/usr/bin/llama-server` spins up with Q4_K_M + mmproj at ~4.9 GiB, runs inference, and shuts down cleanly).
+  3. Once results land, zoom in on **Restoration Metrics & 8 GB VRAM Telemetry** (`MetricsPanel`): highlight **PSNR** (`21.72 → 27.85 dB`, `+6.13 dB`), **SSIM** (`0.526 → 0.848`, `+0.322`), and the **VRAM Handover Telemetry** bars (`Baseline 501 MiB` → `Stage 1 Peak 2106 MiB` → `Post-S1 Unload 670 MiB` → `Stage 2 Peak 4892 MiB` → `Post-S2 Unload 670 MiB`).
+- **Spoken Narration:**
+  > "When we click **Run Pipeline**, Stage 1 loads our `bf16` I-JEPA backbone with LoRA adapters and a Residual UNet decoder—peaking at just `2.1` gigabytes—restores the scan in under 100 milliseconds of inference, and completely unloads back down to `670` megabytes. Only then does Stage 2 launch local `llama-server` with MedGemma 2 E4B Q4_K_M, peaking at `4.9` gigabytes—well under our 8-gigabyte ceiling—and cleanly releasing the GPU again when finished. On this MRI scan, PSNR jumps by **+6.13 dB** and SSIM climbs from **0.526 to 0.848**."
+
+---
+
+### `1:15 – 1:40` | Interactive Before/After Slider & MedGemma 2 Comparison Mode
+- **Visual:**
+  1. In **Interactive Before / After Inspector** (`BeforeAfterSlider`), drag the cyan split handle left and right across the `224×224` scan (`Noisy Input (rician, 0.40)` vs `I-JEPA Enhanced`), click **`Clean Ref vs Enhanced`**, and briefly click **`3-Up`** to show Reference Clean, Noisy Input, and I-JEPA Enhanced side by side.
+  2. Scroll down to **MedGemma 2 Clinical Vision Report** (`ClinicalReportView`). Highlight the **`Before vs After Diagnostic Impact Summary`** callout, then click **`Side-by-Side`** to contrast **Noisy Baseline Report** (`Before I-JEPA`) against **Enhanced Scan Report** (`After I-JEPA`).
+- **Spoken Narration:**
+  > "Using the interactive Before/After slider and 3-Up gallery, you can see Rician grain eliminated while tissue boundaries stay crisp—thanks to our L1, SSIM, and JEPA latent consistency loss. Below, MedGemma 2's structured report compares the noisy baseline against the enhanced scan side by side, showing clearer image quality assessment and sharper anatomical observations after I-JEPA restoration."
+
+---
+
+### `1:40 – 2:00` | Multi-Modality Benchmarks & Disclaimer Close
+- **Visual:** Briefly switch to a clean terminal / slide overlay showing the measured RTX 3070 benchmark table (`MRI +7.38 dB / +0.3715 SSIM`, `X-Ray +1.13 dB / +0.2445 SSIM`, `CT +2.45 dB / +0.3335 SSIM`, Grand Mean `+3.65 dB / +0.3165 SSIM`), then return to the UI footer showing the **Medical Disclaimer** and GitHub repo `kitteket2/medjepa`.
+- **Spoken Narration:**
+  > "Across 450 held-out MedMNIST test scans spanning MRI, X-ray, and CT, MedJEPA delivers a grand-mean gain of **+3.65 dB PSNR** and **+0.317 SSIM**, with end-to-end verification passing across all modalities under `4.9` gigabytes peak VRAM. MedJEPA is an open-source Apache 2.0 research prototype—not a certified medical device. Everything runs locally on your machine. Thanks for watching!"
